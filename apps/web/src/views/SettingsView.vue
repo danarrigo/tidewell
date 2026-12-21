@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { nextTick, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { Download, Trash2, Upload } from '@lucide/vue'
 import * as api from '../api/client'
 import DiscordPanel from '../components/DiscordPanel.vue'
@@ -12,6 +13,7 @@ import { useWorkspaceStore } from '../stores/workspace'
 import { parseTodoistCsv, todoistProjectName, type ParsedTodoistImport } from '../todoist-import'
 
 const store = useWorkspaceStore()
+const route = useRoute()
 const theme = ref<ThemePreference>('system')
 const automaticReview = ref(true)
 const sidebarVisible = ref(true)
@@ -82,6 +84,12 @@ const sections = [
   { id: 'settings-legal', label: 'Privacy and terms' },
   { id: 'settings-delete', label: 'Delete account' },
 ]
+
+onMounted(async () => {
+  if (!route.hash) return
+  await nextTick()
+  document.getElementById(decodeURIComponent(route.hash.slice(1)))?.scrollIntoView()
+})
 
 async function selectTodoistCsv(event: Event) {
   todoistImport.value = null
