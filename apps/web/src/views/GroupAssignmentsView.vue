@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, RouterLink, useRoute } from 'vue-router'
-import { ChevronLeft, Circle, CircleCheck, Plus, RefreshCw } from '@lucide/vue'
+import { ChevronLeft, Plus, RefreshCw } from '@lucide/vue'
 import * as api from '../api/client'
 import type { GroupAssignment, GroupAssignmentUndo } from '../api/types'
 import SafeMarkdown from '../components/SafeMarkdown.vue'
@@ -546,8 +546,12 @@ onBeforeUnmount(() => {
                 : 'text-slate-600 dark:text-slate-300'
             "
           >
-            <CircleCheck v-if="row.my_progress.completed_at" :size="16" aria-hidden="true" />
-            <Circle v-else :size="16" aria-hidden="true" />
+            <!-- Status marks are CSS, not SVG icons: shared cards render no media elements. -->
+            <span
+              class="size-2.5 shrink-0 rounded-full border-2 border-current"
+              :class="{ 'bg-current': row.my_progress.completed_at }"
+              aria-hidden="true"
+            />
             {{
               row.my_progress.completed_at
                 ? 'You completed this assignment.'
@@ -642,8 +646,11 @@ onBeforeUnmount(() => {
                       ? 'text-emerald-700 dark:text-emerald-400'
                       : 'text-slate-500 dark:text-slate-400'
                   "
-                  ><CircleCheck v-if="entry.completed_at" :size="14" aria-hidden="true" />{{
-                    entry.completed_at ? 'Completed' : 'Not completed'
+                  ><span
+                    v-if="entry.completed_at"
+                    class="size-2 shrink-0 rounded-full bg-current"
+                    aria-hidden="true"
+                  />{{ entry.completed_at ? 'Completed' : 'Not completed'
                   }}{{
                     entry.completed_at &&
                     entry.seen_assignment_version != null &&

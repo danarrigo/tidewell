@@ -333,8 +333,7 @@ async function deleteAccount() {
                   />
                 </label>
                 <span v-if="todoistImport" class="text-sm text-slate-500 dark:text-slate-400">
-                  {{ todoistImport.report.importedTasks }}
-                  {{ todoistImport.report.importedTasks === 1 ? 'task' : 'tasks' }} ready
+                  {{ todoistImport.report.importedTasks }} tasks ready
                 </span>
               </div>
 

@@ -275,8 +275,9 @@ onBeforeUnmount(() => {
         >
           <Menu :size="19" />
         </button>
+        <!-- The wordmark gives up width first so the header never overflows on 320px phones. -->
         <RouterLink
-          class="w-24 shrink-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 sm:w-[120px]"
+          class="w-24 min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 sm:w-[120px]"
           :class="{ 'lg:hidden': sidebarVisible }"
           to="/"
         >
@@ -287,7 +288,7 @@ onBeforeUnmount(() => {
           :class="sidebarVisible ? 'hidden lg:inline' : 'ml-4 hidden xl:inline'"
           >{{ pageTitle }}</span
         >
-        <div class="ml-auto flex items-center sm:gap-2">
+        <div class="ml-auto flex shrink-0 items-center sm:gap-2">
           <GlobalSearch ref="globalSearch" />
           <CreateTaskDialog
             ref="createTaskDialog"
