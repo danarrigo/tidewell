@@ -14,7 +14,7 @@ import {
 
 import { client, describeError, unwrap } from '@/api/client'
 import { Icon } from '@/components/Icon'
-import { Loading } from '@/components/States'
+import { EmptyState, Failure, Loading } from '@/components/States'
 import { noteKeys, useNotes } from '@/notes/data'
 import { gutter, space, type, useColors } from '@/theme'
 
@@ -77,7 +77,11 @@ export default function NoteScreen() {
       { text: 'Delete', style: 'destructive', onPress: () => remove.mutate() },
     ])
 
-  if (!creating && !note) return <Loading />
+  if (!creating && !note) {
+    if (notes.isPending) return <Loading />
+    if (notes.error) return <Failure error={notes.error} onRetry={() => void notes.refetch()} />
+    return <EmptyState title="Note not found" body="It may have been deleted." />
+  }
 
   const error = save.error ?? remove.error
   return (
@@ -92,6 +96,8 @@ export default function NoteScreen() {
                   onPress={confirmDelete}
                   accessibilityRole="button"
                   accessibilityLabel="Delete note"
+                  accessibilityState={{ busy: remove.isPending }}
+                  disabled={remove.isPending}
                   android_ripple={{
                     color: colors.surfaceContainerHigh,
                     borderless: true,
@@ -106,6 +112,8 @@ export default function NoteScreen() {
                 onPress={() => save.mutate()}
                 disabled={!dirty || save.isPending}
                 accessibilityRole="button"
+                accessibilityLabel="Save note"
+                accessibilityState={{ disabled: !dirty, busy: save.isPending }}
                 style={styles.headerButton}
               >
                 {save.isPending ? (
@@ -130,7 +138,10 @@ export default function NoteScreen() {
         contentContainerStyle={{ paddingBottom: space.xxl }}
       >
         {error ? (
-          <Text style={[type.support, styles.error, { color: colors.error }]}>
+          <Text
+            accessibilityLiveRegion="polite"
+            style={[type.support, styles.error, { color: colors.error }]}
+          >
             {describeError(error)}
           </Text>
         ) : null}
@@ -140,7 +151,7 @@ export default function NoteScreen() {
           onChangeText={setTitle}
           placeholder="Title"
           placeholderTextColor={colors.onSurfaceVariant}
-          cursorColor={colors.buoy}
+          cursorColor={colors.onSurface}
           selectionColor={colors.primaryContainer}
           style={[
             type.title,
@@ -157,7 +168,7 @@ export default function NoteScreen() {
           multiline
           placeholder="Write in Markdown"
           placeholderTextColor={colors.onSurfaceVariant}
-          cursorColor={colors.buoy}
+          cursorColor={colors.onSurface}
           selectionColor={colors.primaryContainer}
           style={[type.body, styles.body, { color: colors.onSurface }]}
           accessibilityLabel="Note"
@@ -170,7 +181,7 @@ export default function NoteScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   headerButton: {
     minHeight: 48,
     minWidth: 48,

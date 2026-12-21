@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { router, Stack } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { FlatList, StyleSheet, TextInput, View } from 'react-native'
+import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native'
 
 import { client, unwrap } from '@/api/client'
 import { ListRow } from '@/components/ListRow'
@@ -52,18 +52,26 @@ export default function SearchScreen() {
         style={[
           type.body,
           styles.input,
-          { color: colors.onSurface, backgroundColor: colors.surfaceContainer },
+          { color: colors.onSurface, backgroundColor: colors.surface, borderColor: colors.outline },
         ]}
         accessibilityLabel="Search"
+        autoCapitalize="none"
+        autoCorrect={false}
       />
       <FlatList
         data={query.length >= 2 ? (results.data ?? []) : []}
         keyExtractor={(item) => `${item.kind}:${item.id}`}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={{ paddingBottom: space.xxl }}
         ListEmptyComponent={
-          query.length < 2 ? undefined : results.error ? (
+          text.trim().length < 2 ? (
+            <Text style={[type.support, styles.hint, { color: colors.onSurfaceVariant }]}>
+              Type at least two characters to search titles and text.
+            </Text>
+          ) : results.error && query === text.trim() ? (
             <Failure error={results.error} onRetry={() => void results.refetch()} />
-          ) : results.isPending ? (
+          ) : results.isPending || query !== text.trim() ? (
             <Loading label="Searching…" />
           ) : (
             <EmptyState title={`Nothing matches “${query}”`} />
@@ -88,7 +96,9 @@ const styles = StyleSheet.create({
     marginHorizontal: gutter,
     marginBottom: space.sm,
     minHeight: 48,
-    borderRadius: 24,
+    borderRadius: 8,
+    borderWidth: 1,
     paddingHorizontal: space.xl,
   },
+  hint: { paddingHorizontal: gutter, paddingTop: space.md },
 })

@@ -102,7 +102,13 @@ export function TideChart({ tide, now }: { tide: Tide; now: Date }) {
           <Text style={[type.label, { color: overlap ? colors.tideOver : colors.onShellMuted }]}>
             {overlap ? 'Overlap' : 'Booked'}
           </Text>
-          <Text style={[type.bodyStrong, { color: colors.onShell, fontVariant: ['tabular-nums'] }]}>
+          <Text
+            style={[
+              type.bodyStrong,
+              styles.readoutEndText,
+              { color: colors.onShell, fontVariant: ['tabular-nums'] },
+            ]}
+          >
             {overlap
               ? `${formatDuration(minutesOf(overlap))} · ${spanLabel(overlap)}`
               : formatDuration(tide.bookedMinutes)}
@@ -136,9 +142,8 @@ export function TideChart({ tide, now }: { tide: Tide; now: Date }) {
               textAnchor="end"
               fill={colors.onShellMuted}
               fontSize={10}
-              fontWeight="700"
-              fontFamily={type.label.fontFamily}
-              letterSpacing={0.8}
+              fontWeight="500"
+              letterSpacing={1.3}
             >
               FULL
             </SvgText>
@@ -157,14 +162,15 @@ export function TideChart({ tide, now }: { tide: Tide; now: Date }) {
                   strokeWidth={3}
                   strokeLinecap="round"
                 />
+                {/* Near the end of the day the minutes sit before the bar so they stay on the chart. */}
                 <SvgText
-                  x={x(item.end) + 6}
+                  x={x(item.end) > width - 44 ? x(item.start) - 6 : x(item.end) + 6}
+                  textAnchor={x(item.end) > width - 44 ? 'end' : 'start'}
                   y={y(peak) - 10}
                   fill={colors.tideOver}
                   fillOpacity={item.end > now ? 1 : 0.6}
                   fontSize={11}
-                  fontWeight="700"
-                  fontFamily={type.label.fontFamily}
+                  fontWeight="600"
                 >
                   {`+${formatDuration(minutesOf(item))}`}
                 </SvgText>
@@ -215,9 +221,16 @@ export function TideChart({ tide, now }: { tide: Tide; now: Date }) {
 }
 
 const styles = StyleSheet.create({
-  readout: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: space.md },
-  readoutItem: { gap: 2 },
+  // Both halves may wrap on a narrow phone ("1 h 30 m · 13:00 – 14:30") instead of colliding.
+  readout: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: space.lg,
+    marginBottom: space.md,
+  },
+  readoutItem: { gap: 2, flexShrink: 1 },
   readoutEnd: { alignItems: 'flex-end' },
+  readoutEndText: { textAlign: 'right' },
   axis: { height: 22, marginTop: space.xs },
   tick: { position: 'absolute', top: 2, letterSpacing: 0.4 },
   tickEnd: { right: 0 },

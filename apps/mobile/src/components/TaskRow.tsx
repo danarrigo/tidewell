@@ -41,6 +41,16 @@ export function TaskRow({ task, meta, trailing, trailingTone = 'plain', onToggle
         onPress={() => router.push({ pathname: '/task/[id]', params: { id: task.id } })}
         android_ripple={{ color: colors.surfaceContainerHigh }}
         accessibilityRole="button"
+        accessibilityLabel={[
+          task.title,
+          done ? 'done' : undefined,
+          meta,
+          trailing && !done
+            ? `${trailingTone === 'warn' ? 'past due, ' : ''}${trailing}`
+            : undefined,
+        ]
+          .filter(Boolean)
+          .join(', ')}
         accessibilityHint="Opens the task"
       >
         <View style={styles.text}>

@@ -1,7 +1,15 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { router } from 'expo-router'
 import { useMemo, useState } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { analyzeQuickCapture } from '../../../web/src/quick-capture'
@@ -93,10 +101,18 @@ export default function CaptureScreen() {
         >
           <Icon name="close" color={colors.onSurface} />
         </Pressable>
-        <Text style={[type.title, styles.barTitle, { color: colors.onSurface }]}>Capture</Text>
+        <Text
+          accessibilityRole="header"
+          style={[type.title, styles.barTitle, { color: colors.onSurface }]}
+        >
+          Capture
+        </Text>
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel="Save task"
+          accessibilityState={{ disabled: !canSave, busy: create.isPending }}
           disabled={!canSave}
+          hitSlop={{ top: 4, bottom: 4 }}
           onPress={() => create.mutate()}
           android_ripple={{ color: colors.primaryContainer }}
           style={[
@@ -104,7 +120,9 @@ export default function CaptureScreen() {
             { backgroundColor: canSave ? colors.primary : colors.surfaceContainerHigh },
           ]}
         >
-          {create.isPending ? <ActivityIndicator size="small" color={colors.onPrimary} /> : null}
+          {create.isPending ? (
+            <ActivityIndicator size="small" color={colors.onSurfaceVariant} />
+          ) : null}
           <Text
             style={[
               type.supportStrong,
@@ -116,52 +134,66 @@ export default function CaptureScreen() {
         </Pressable>
       </View>
 
-      <TextInput
-        underlineColorAndroid="transparent"
-        autoFocus
-        multiline
-        value={text}
-        onChangeText={setText}
-        placeholder="What needs doing?"
-        placeholderTextColor={colors.onSurfaceVariant}
-        cursorColor={colors.buoy}
-        selectionColor={colors.primaryContainer}
-        returnKeyType="done"
-        submitBehavior="submit"
-        onSubmitEditing={() => canSave && create.mutate()}
-        style={[styles.input, { color: colors.onSurface }]}
-        accessibilityLabel="Task"
-      />
+      {/* Scrolls under the keyboard so the preview and hints stay reachable with long text. */}
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingBottom: insets.bottom + space.xl }}
+      >
+        <TextInput
+          underlineColorAndroid="transparent"
+          autoFocus
+          multiline
+          value={text}
+          onChangeText={setText}
+          placeholder="What needs doing?"
+          placeholderTextColor={colors.onSurfaceVariant}
+          cursorColor={colors.onSurface}
+          selectionColor={colors.primaryContainer}
+          returnKeyType="done"
+          submitBehavior="submit"
+          onSubmitEditing={() => canSave && create.mutate()}
+          style={[styles.input, { color: colors.onSurface }]}
+          accessibilityLabel="Task"
+        />
 
-      {parsed.title && parsed.title !== text.trim() ? (
-        <View style={styles.savesAs}>
-          <Text style={[type.label, { color: colors.onSurfaceVariant }]}>Saves as</Text>
-          <Text style={[type.bodyStrong, { color: colors.onSurface }]}>{parsed.title}</Text>
-        </View>
-      ) : null}
-
-      <View style={styles.chips}>
-        {chips.map((chip) => (
-          <View
-            key={`${chip.icon}:${chip.text}`}
-            style={[styles.chip, { borderColor: colors.outlineStrong }]}
-          >
-            <Icon name={chip.icon} color={colors.primary} size={18} />
-            <Text style={[type.supportStrong, { color: colors.onSurface }]}>{chip.text}</Text>
+        {parsed.title && parsed.title !== text.trim() ? (
+          <View style={styles.savesAs} accessible>
+            <Text style={[type.label, { color: colors.onSurfaceVariant }]}>Saves as</Text>
+            <Text style={[type.bodyStrong, { color: colors.onSurface }]}>{parsed.title}</Text>
           </View>
-        ))}
-      </View>
+        ) : null}
 
-      {create.error ? (
-        <Text style={[type.support, styles.hint, { color: colors.error }]}>
-          {describeError(create.error)}
-        </Text>
-      ) : (
-        <Text style={[type.support, styles.hint, { color: colors.onSurfaceVariant }]}>
-          Type naturally: “report fri 9am p2 #Algoritma @lab” blocks Friday 9:00, sets high
-          priority, files it in Algoritma and labels it lab.
-        </Text>
-      )}
+        <View style={styles.chips}>
+          {chips.map((chip) => (
+            <View
+              key={`${chip.icon}:${chip.text}`}
+              style={[styles.chip, { borderColor: colors.outlineStrong }]}
+            >
+              <Icon name={chip.icon} color={colors.primary} size={18} />
+              <Text
+                numberOfLines={1}
+                style={[type.supportStrong, styles.chipText, { color: colors.onSurface }]}
+              >
+                {chip.text}
+              </Text>
+            </View>
+          ))}
+        </View>
+
+        {create.error ? (
+          <Text
+            accessibilityLiveRegion="polite"
+            style={[type.support, styles.hint, { color: colors.error }]}
+          >
+            {describeError(create.error)}
+          </Text>
+        ) : (
+          <Text style={[type.support, styles.hint, { color: colors.onSurfaceVariant }]}>
+            Type naturally: “report fri 9am p2 #Algoritma @lab” blocks Friday 9:00, sets high
+            priority, files it in Algoritma and labels it lab.
+          </Text>
+        )}
+      </ScrollView>
     </View>
   )
 }
@@ -181,7 +213,7 @@ const styles = StyleSheet.create({
     minHeight: 40,
     paddingHorizontal: space.xl,
     marginRight: space.md,
-    borderRadius: 20,
+    borderRadius: 8,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
@@ -204,7 +236,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     borderRadius: 8,
     borderWidth: 1,
+    maxWidth: '100%',
   },
+  chipText: { flexShrink: 1 },
   hint: { paddingHorizontal: gutter, marginTop: space.xl },
   savesAs: { paddingHorizontal: gutter, paddingBottom: space.md, gap: 2 },
 })

@@ -29,7 +29,7 @@ export default function RootLayout() {
 function Navigator() {
   const { state } = useSession()
   const colors = useColors()
-  // Status bar icons follow what sits under them: the navy shell or the mist surface.
+  // The shell and the surface share a colour, so status bar icons only follow the theme.
   const surfaceBar = useColorScheme() === 'dark' ? 'light' : 'dark'
 
   useEffect(() => {
@@ -57,7 +57,7 @@ function Navigator() {
       }}
     >
       <Stack.Protected guard={state === 'signed-in'}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false, statusBarStyle: 'light' }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="capture" options={sheet} />
         <Stack.Screen name="focus" options={{ title: 'Focus' }} />
         <Stack.Screen name="search" options={{ title: 'Search' }} />
@@ -68,7 +68,7 @@ function Navigator() {
         <Stack.Screen name="inbox" options={{ title: 'Inbox' }} />
       </Stack.Protected>
       <Stack.Protected guard={state === 'signed-out'}>
-        <Stack.Screen name="sign-in" options={{ headerShown: false, statusBarStyle: 'light' }} />
+        <Stack.Screen name="sign-in" options={{ headerShown: false }} />
       </Stack.Protected>
     </Stack>
   )

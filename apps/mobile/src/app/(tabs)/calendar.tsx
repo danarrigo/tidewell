@@ -5,12 +5,11 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'r
 
 import type { Task } from '@/api/client'
 import { CaptureButton } from '@/components/CaptureButton'
-import { Icon } from '@/components/Icon'
 import { ListRow, SectionLabel } from '@/components/ListRow'
 import { EmptyState, Failure, Loading } from '@/components/States'
 import { TabHeader } from '@/components/TabHeader'
 import { TaskRow } from '@/components/TaskRow'
-import { gutter, space, type, useColors } from '@/theme'
+import { space, type, useColors } from '@/theme'
 import { buildAgenda, useDayEvents, useTasks, useToggleTask } from '@/today/data'
 import { computeTide } from '@/today/tide'
 import { formatDuration, formatTime, TideChart } from '@/today/TideChart'
@@ -46,6 +45,7 @@ export default function CalendarScreen() {
   const allDay = (events.data ?? []).filter((event) => event.all_day)
   const isToday = selected.getTime() === today.getTime()
   const onToggle = (task: Task) => toggle.mutate(task)
+  const failure = (!events.data && events.error) || (!tasks.data && tasks.error)
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.surface }]}>
@@ -62,25 +62,33 @@ export default function CalendarScreen() {
         <TabHeader
           title="Calendar"
           subtitle={selected.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
-          action={
-            isToday
-              ? undefined
-              : {
-                  icon: 'today',
-                  label: 'Go to today',
-                  onPress: () => {
-                    setSelected(today)
-                    setWeekStart(addDays(today, -((today.getDay() + 6) % 7)))
+          // Week paging lives in the title row so all seven days get a full 48dp cell.
+          actions={[
+            ...(isToday
+              ? []
+              : [
+                  {
+                    icon: 'today' as const,
+                    label: 'Go to today',
+                    onPress: () => {
+                      setSelected(today)
+                      setWeekStart(addDays(today, -((today.getDay() + 6) % 7)))
+                    },
                   },
-                }
-          }
+                ]),
+            {
+              icon: 'chevron_left',
+              label: 'Previous week',
+              onPress: () => setWeekStart(addDays(weekStart, -7)),
+            },
+            {
+              icon: 'chevron_right',
+              label: 'Next week',
+              onPress: () => setWeekStart(addDays(weekStart, 7)),
+            },
+          ]}
         >
           <View style={styles.week}>
-            <WeekArrow
-              icon="chevron_left"
-              label="Previous week"
-              onPress={() => setWeekStart(addDays(weekStart, -7))}
-            />
             {days.map((day) => {
               const active = day.getTime() === selected.getTime()
               const current = day.getTime() === today.getTime()
@@ -89,12 +97,13 @@ export default function CalendarScreen() {
                   key={day.toISOString()}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
-                  accessibilityLabel={day.toLocaleDateString(undefined, {
+                  accessibilityLabel={`${day.toLocaleDateString(undefined, {
                     weekday: 'long',
                     day: 'numeric',
                     month: 'long',
-                  })}
+                  })}${current ? ', today' : ''}`}
                   onPress={() => setSelected(day)}
+                  android_ripple={{ color: colors.surfaceContainerHigh }}
                   style={[styles.day, active && { backgroundColor: colors.onShell }]}
                 >
                   <Text
@@ -116,19 +125,20 @@ export default function CalendarScreen() {
                 </Pressable>
               )
             })}
-            <WeekArrow
-              icon="chevron_right"
-              label="Next week"
-              onPress={() => setWeekStart(addDays(weekStart, 7))}
-            />
           </View>
           <View style={{ marginTop: space.lg }}>
             <TideChart tide={tide} now={now} />
           </View>
         </TabHeader>
 
-        {events.error && !events.data ? (
-          <Failure error={events.error} onRetry={() => void events.refetch()} />
+        {failure ? (
+          <Failure
+            error={failure}
+            onRetry={() => {
+              if (events.error) void events.refetch()
+              if (tasks.error) void tasks.refetch()
+            }}
+          />
         ) : events.isPending || tasks.isPending ? (
           <Loading />
         ) : (
@@ -199,44 +209,22 @@ export default function CalendarScreen() {
   )
 }
 
-function WeekArrow({
-  icon,
-  label,
-  onPress,
-}: {
-  icon: 'chevron_left' | 'chevron_right'
-  label: string
-  onPress: () => void
-}) {
-  const colors = useColors()
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      android_ripple={{ color: 'rgba(255,255,255,0.16)', borderless: true, radius: 20 }}
-      style={styles.arrow}
-    >
-      <Icon name={icon} color={colors.onShellMuted} size={20} />
-    </Pressable>
-  )
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   week: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginHorizontal: -gutter + 4,
+    // Reaches 12dp into each gutter: seven cells stay at least 48dp wide on a 360dp phone.
+    marginHorizontal: -12,
     marginTop: space.sm,
   },
   day: {
     flex: 1,
     minHeight: 56,
-    borderRadius: 16,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
+    overflow: 'hidden',
   },
-  arrow: { width: 32, height: 48, alignItems: 'center', justifyContent: 'center' },
 })

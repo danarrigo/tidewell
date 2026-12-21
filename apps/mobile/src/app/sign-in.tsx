@@ -1,7 +1,15 @@
 import { Image } from 'expo-image'
 import * as WebBrowser from 'expo-web-browser'
 import { useState } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useColorScheme,
+  View,
+} from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useSession } from '@/auth/session'
@@ -11,6 +19,8 @@ import { gutter, space, type, useColors } from '@/theme'
 
 export default function SignInScreen() {
   const colors = useColors()
+  // Google's filled button on the light page, its outlined one on the dark page.
+  const scheme = useColorScheme()
   const insets = useSafeAreaInsets()
   const { signIn } = useSession()
   const [accepted, setAccepted] = useState(false)
@@ -29,14 +39,12 @@ export default function SignInScreen() {
   const open = (path: string) => void WebBrowser.openBrowserAsync(`https://tidewell.example${path}`)
 
   return (
-    <View
-      style={[
+    // Scrolls when the copy outgrows a small phone or a large font size.
+    <ScrollView
+      style={{ backgroundColor: colors.shell }}
+      contentContainerStyle={[
         styles.screen,
-        {
-          backgroundColor: colors.shell,
-          paddingTop: insets.top,
-          paddingBottom: insets.bottom + space.xl,
-        },
+        { paddingTop: insets.top, paddingBottom: insets.bottom + space.xl },
       ]}
     >
       <View style={styles.top}>
@@ -79,10 +87,17 @@ export default function SignInScreen() {
           </Text>
         </Pressable>
 
+        {/* Plain on-shell text with an icon, so the error reads in both themes. */}
         {error ? (
-          <Text accessibilityLiveRegion="polite" style={[type.support, { color: colors.tideOver }]}>
-            {error}
-          </Text>
+          <View style={styles.error}>
+            <Icon name="error" color={colors.onShell} size={20} />
+            <Text
+              accessibilityLiveRegion="polite"
+              style={[type.support, styles.errorText, { color: colors.onShell }]}
+            >
+              {error}
+            </Text>
+          </View>
         ) : null}
 
         <View style={styles.action}>
@@ -95,7 +110,11 @@ export default function SignInScreen() {
             style={{ opacity: accepted && !busy ? 1 : 0.45 }}
           >
             <Image
-              source={require('@/assets/images/sign-in-with-google-dark.png')}
+              source={
+                scheme === 'dark'
+                  ? require('@/assets/images/sign-in-with-google-light.png')
+                  : require('@/assets/images/sign-in-with-google-dark.png')
+              }
               style={styles.google}
               contentFit="contain"
             />
@@ -109,12 +128,17 @@ export default function SignInScreen() {
           in Settings.
         </Text>
       </View>
-    </View>
+    </ScrollView>
   )
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, paddingHorizontal: gutter, justifyContent: 'space-between' },
+  screen: {
+    flexGrow: 1,
+    paddingHorizontal: gutter,
+    justifyContent: 'space-between',
+    gap: space.xxl,
+  },
   top: { marginTop: 88, gap: space.lg },
   lead: { marginTop: space.xl },
   bottom: { gap: space.xl },
@@ -132,4 +156,6 @@ const styles = StyleSheet.create({
   action: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
   google: { width: 216, height: 48 },
   link: { textDecorationLine: 'underline' },
+  error: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
+  errorText: { flex: 1 },
 })

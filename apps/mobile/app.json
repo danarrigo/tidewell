@@ -10,7 +10,7 @@
     "android": {
       "package": "com.tidewell.app",
       "adaptiveIcon": {
-        "backgroundColor": "#0E2A3B",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
@@ -22,9 +22,13 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0E2A3B",
+          "backgroundColor": "#FFFFFF",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 96
+          "imageWidth": 96,
+          "dark": {
+            "image": "./assets/images/splash-icon-dark.png",
+            "backgroundColor": "#020617"
+          }
         }
       ],
       "expo-secure-store",
