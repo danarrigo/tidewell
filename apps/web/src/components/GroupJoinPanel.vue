@@ -142,8 +142,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="border border-slate-200 p-5 dark:border-slate-800" aria-labelledby="join-heading">
-    <h2 id="join-heading" class="text-sm font-semibold">Join a group</h2>
+  <section
+    class="rounded-xl border border-slate-200 p-5 dark:border-slate-800"
+    aria-labelledby="join-heading"
+  >
+    <h2 id="join-heading" class="text-base font-semibold">Join a group</h2>
     <form class="mt-4" aria-label="Review group invitation" @submit.prevent="review()">
       <label for="group-join-credential" class="field-label">Join code or invitation link</label>
       <input
@@ -170,7 +173,7 @@ onBeforeUnmount(() => {
       {{ message }}
     </p>
     <div v-if="preview" class="mt-5 border-t border-slate-200 pt-4 dark:border-slate-800">
-      <h3 class="break-words font-medium">{{ preview.group_name }}</h3>
+      <h3 class="break-words text-base font-semibold">{{ preview.group_name }}</h3>
       <p v-if="handle" class="mt-2 text-sm">
         Joining as <strong>@{{ handle }}</strong
         >.
@@ -188,11 +191,12 @@ onBeforeUnmount(() => {
         }}
         Reviewing an invitation never joins automatically.
       </p>
-      <label class="mt-4 flex items-start gap-3 text-sm leading-6"
+      <label
+        class="mt-4 flex items-start gap-3 text-sm leading-6 text-slate-700 dark:text-slate-300"
         ><input
           v-model="acknowledged"
           type="checkbox"
-          class="mt-1.5 shrink-0"
+          class="mt-1 size-4 shrink-0 accent-slate-950 dark:accent-white"
           :disabled="!handle || groups.busy"
         /><span
           >I agree that group members can see my display name, @handle and role. My personal content
