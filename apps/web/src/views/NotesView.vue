@@ -154,37 +154,39 @@ async function remove() {
 
 <template>
   <div class="mx-auto max-w-7xl px-5 py-10 sm:px-8 lg:px-12 lg:py-14">
-    <div class="flex items-end justify-between gap-4">
-      <div>
+    <div class="flex flex-col items-start gap-5 sm:flex-row sm:items-end sm:justify-between">
+      <div class="min-w-0">
         <h1 class="page-title !mt-0">Notes</h1>
         <p class="page-description">Markdown notes for ideas, context, and project knowledge.</p>
       </div>
       <button class="primary-button" type="button" :disabled="saving" @click="newNote">
-        <FilePlus2 :size="16" /> New note
+        <FilePlus2 :size="16" aria-hidden="true" /> New note
       </button>
     </div>
 
     <div
       class="mt-10 grid grid-cols-1 border-y border-slate-200 dark:border-slate-800 lg:min-h-[36rem] lg:grid-cols-[17rem_minmax(0,1fr)]"
     >
-      <aside
-        class="min-w-0 border-b border-slate-200 py-3 dark:border-slate-800 lg:border-b-0 lg:border-r"
+      <nav
+        class="min-w-0 border-b border-slate-200 py-3 dark:border-slate-800 lg:max-h-[48rem] lg:overflow-y-auto lg:border-b-0 lg:border-r"
+        aria-label="Notes"
       >
         <button
           v-for="note in store.notes"
           :key="note.id"
-          class="block w-full border-l-2 px-4 py-3 text-left transition"
+          class="block w-full border-l-2 px-4 py-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-400 disabled:opacity-60"
           :class="
             selectedId === note.id
               ? 'border-slate-950 bg-slate-50 dark:border-white dark:bg-slate-900'
               : 'border-transparent hover:bg-slate-50 dark:hover:bg-slate-900'
           "
+          :aria-current="selectedId === note.id ? 'true' : undefined"
           type="button"
           :disabled="saving"
           @click="selectNote(note)"
         >
           <span class="block truncate text-sm font-medium">{{ note.title }}</span>
-          <span class="mt-1 block text-xs text-slate-400">
+          <span class="mt-1 block text-xs text-slate-500 dark:text-slate-400">
             {{
               new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(
                 new Date(note.updated_at),
@@ -192,10 +194,12 @@ async function remove() {
             }}
           </span>
         </button>
-        <p v-if="!store.notes.length" class="px-4 py-10 text-sm text-slate-400">No notes yet.</p>
-      </aside>
+        <p v-if="!store.notes.length" class="px-4 py-6 text-sm text-slate-500 dark:text-slate-400">
+          No notes yet.
+        </p>
+      </nav>
 
-      <main v-if="store.notes.length || editing" class="min-w-0 p-5 sm:p-8">
+      <div class="min-w-0 px-0 py-6 sm:p-8">
         <form v-if="editing" aria-label="Note editor" @submit.prevent="save">
           <div class="flex flex-col gap-4 sm:flex-row">
             <label class="min-w-0 flex-1">
@@ -245,12 +249,14 @@ async function remove() {
             <section class="min-w-0" aria-label="Preview">
               <span class="field-label">Preview</span>
               <SafeMarkdown
-                class="markdown-preview mt-2 min-h-96 border border-slate-200 p-5 dark:border-slate-800"
+                class="mt-2 min-h-96 rounded-md border border-slate-200 p-5 dark:border-slate-800"
                 :source="markdown"
               />
             </section>
           </div>
-          <p v-if="error" role="alert" class="mt-5 text-sm text-rose-600">{{ error }}</p>
+          <p v-if="error" role="alert" class="mt-5 text-sm text-rose-700 dark:text-rose-300">
+            {{ error }}
+          </p>
           <div class="mt-5 flex justify-end gap-2">
             <button
               v-if="selected"
@@ -278,7 +284,7 @@ async function remove() {
           >
             <div class="min-w-0 [overflow-wrap:anywhere]">
               <h2 class="text-2xl font-semibold tracking-[-0.03em]">{{ selected.title }}</h2>
-              <p class="mt-2 text-xs text-slate-400">
+              <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
                 Updated
                 {{
                   new Date(selected.updated_at).toLocaleString(undefined, {
@@ -296,73 +302,41 @@ async function remove() {
                 aria-label="Edit note"
                 @click="beginEdit"
               >
-                <Pencil :size="16" />
+                <Pencil :size="16" aria-hidden="true" />
               </button>
               <button
-                class="icon-button hover:!text-rose-600"
+                class="icon-button hover:!text-rose-700 dark:hover:!text-rose-400"
                 type="button"
                 aria-label="Delete note"
                 @click="remove"
               >
-                <Trash2 :size="16" />
+                <Trash2 :size="16" aria-hidden="true" />
               </button>
             </div>
           </div>
-          <SafeMarkdown class="markdown-preview py-7" :source="selected.markdown" />
+          <SafeMarkdown class="py-7" :source="selected.markdown" />
           <div class="mt-8">
             <AttachmentPanel kind="note" :parent-id="selected.id" />
           </div>
         </article>
 
-        <div v-else class="grid min-h-96 place-items-center text-center">
-          <div><p class="text-sm text-slate-400">Select a note or create your first one.</p></div>
+        <div v-else-if="store.notes.length" class="grid min-h-64 place-items-center text-center">
+          <p class="text-sm text-slate-500 dark:text-slate-400">Select a note to read it.</p>
         </div>
-      </main>
+
+        <div v-else class="grid min-h-64 place-items-center py-10 text-center lg:min-h-96">
+          <div class="max-w-sm">
+            <h2 class="text-sm font-medium">Write your first note</h2>
+            <p class="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
+              Keep ideas, meeting context and project knowledge in Markdown. Link a note to a
+              project, task or event when it belongs to one.
+            </p>
+            <button class="secondary-button mt-5" type="button" @click="newNote">
+              <FilePlus2 :size="16" aria-hidden="true" /> Create a note
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </template>
-
-<style scoped>
-.markdown-preview {
-  overflow-wrap: anywhere;
-}
-.markdown-preview :deep(pre),
-.markdown-preview :deep(table) {
-  max-width: 100%;
-  overflow-x: auto;
-  overflow-wrap: normal;
-}
-.markdown-preview :deep(table) {
-  display: block;
-}
-.markdown-preview :deep(img) {
-  max-width: 100%;
-}
-
-.markdown-preview :deep(h1),
-.markdown-preview :deep(h2),
-.markdown-preview :deep(h3) {
-  margin: 1.5em 0 0.5em;
-  font-weight: 650;
-  line-height: 1.25;
-}
-.markdown-preview :deep(p),
-.markdown-preview :deep(ul),
-.markdown-preview :deep(ol) {
-  margin: 0.75em 0;
-  line-height: 1.75;
-}
-.markdown-preview :deep(ul),
-.markdown-preview :deep(ol) {
-  padding-left: 1.5rem;
-}
-.markdown-preview :deep(code) {
-  border-radius: 0.25rem;
-  background: rgb(148 163 184 / 0.15);
-  padding: 0.125rem 0.3rem;
-  font-size: 0.875em;
-}
-.markdown-preview :deep(a) {
-  text-decoration: underline;
-}
-</style>

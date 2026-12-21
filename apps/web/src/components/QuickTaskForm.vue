@@ -230,7 +230,11 @@ function deadlineIsoDate(value: string) {
           placeholder="What needs to be done?"
         />
       </label>
-      <button class="primary-button hidden sm:inline-flex" type="submit" :disabled="!canSubmit">
+      <button
+        class="primary-button hidden sm:inline-flex sm:min-h-11"
+        type="submit"
+        :disabled="!canSubmit"
+      >
         Create task
       </button>
     </div>
@@ -265,11 +269,9 @@ function deadlineIsoDate(value: string) {
     </p>
 
     <div class="mt-3 flex flex-wrap items-end gap-3">
-      <label
-        class="min-w-0 max-w-full flex-1 basis-40 text-xs text-slate-600 dark:text-slate-300 sm:w-48 sm:flex-none"
-      >
+      <label class="field-label max-w-full flex-1 basis-40 sm:w-48 sm:flex-none">
         <span class="block">Project</span>
-        <select v-model="projectId" class="subtle-select w-full">
+        <select v-model="projectId" class="subtle-select mt-1 w-full">
           <option value="">No project</option>
           <option
             v-for="project in store.projects.filter((item) => item.status !== 'archived')"
@@ -280,30 +282,32 @@ function deadlineIsoDate(value: string) {
           </option>
         </select>
       </label>
-      <label class="text-xs text-slate-600 dark:text-slate-300">
+      <label class="field-label">
         <span class="block">Deadline</span>
         <input
           v-model="dueDate"
-          class="subtle-control w-[9rem] bg-transparent outline-none"
+          class="subtle-control mt-1 w-[9rem] bg-transparent outline-none"
           type="date"
           :required="recurrence !== 'none'"
           :aria-describedby="feedbackId"
           @input="markDeadlineManual"
         />
       </label>
-      <label v-if="dueDate" class="text-xs text-slate-600 dark:text-slate-300">
+      <label v-if="dueDate" class="field-label">
         <span class="block">Deadline time</span>
         <input
           v-model="dueTime"
-          class="subtle-control bg-transparent"
+          class="subtle-control mt-1 bg-transparent"
           type="time"
           @input="markDeadlineManual"
         />
-        <span v-if="!dueTime" class="block">Default: end of day</span>
+        <span v-if="!dueTime" class="mt-1 block font-normal text-slate-500 dark:text-slate-400"
+          >Default: end of day</span
+        >
       </label>
-      <label class="text-xs text-slate-600 dark:text-slate-300">
+      <label class="field-label">
         <span class="block">Priority</span>
-        <select v-model="priority" class="subtle-select">
+        <select v-model="priority" class="subtle-select mt-1">
           <option value="low">Low</option>
           <option value="medium">Medium</option>
           <option value="high">High</option>
@@ -317,7 +321,7 @@ function deadlineIsoDate(value: string) {
         :aria-controls="detailsId"
         @click="detailsOpen = !detailsOpen"
       >
-        <SlidersHorizontal :size="13" />
+        <SlidersHorizontal :size="14" aria-hidden="true" />
         Details
       </button>
       <button class="primary-button ml-auto sm:hidden" type="submit" :disabled="!canSubmit">
@@ -325,7 +329,12 @@ function deadlineIsoDate(value: string) {
       </button>
     </div>
 
-    <p :id="feedbackId" class="text-xs text-slate-500 dark:text-slate-400" role="status">
+    <p
+      :id="feedbackId"
+      class="text-xs text-slate-500 dark:text-slate-400"
+      :class="{ 'mt-2': submitHint || (!detailsOpen && (recurrence !== 'none' || remindAt)) }"
+      role="status"
+    >
       {{ submitHint }}
       <template v-if="!detailsOpen && recurrence !== 'none'">Repeats {{ recurrence }}.</template>
       <template v-if="!detailsOpen && remindAt">Reminder set.</template>
@@ -336,7 +345,7 @@ function deadlineIsoDate(value: string) {
     <div
       v-show="detailsOpen"
       :id="detailsId"
-      class="grid grid-cols-1 gap-3 border-t border-slate-100 py-3 dark:border-slate-900 sm:grid-cols-2"
+      class="mt-4 grid grid-cols-1 gap-4 border-t border-slate-200 pt-4 dark:border-slate-800 sm:grid-cols-2"
     >
       <label class="field-label sm:col-span-2">
         Description

@@ -58,11 +58,12 @@ async function apply() {
 <template>
   <section
     aria-label="Bulk task actions"
-    class="mb-4 rounded-xl border border-slate-200 p-3 dark:border-slate-700"
+    class="mb-4 rounded-xl border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-900/30"
   >
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
       <p class="text-sm font-medium">
-        {{ selected.length }} selected <span class="font-normal text-slate-500">(up to 50)</span>
+        {{ selected.length }} selected
+        <span class="font-normal text-slate-500 dark:text-slate-400">(up to 50)</span>
       </p>
       <button
         type="button"
@@ -74,9 +75,9 @@ async function apply() {
       </button>
     </div>
     <form class="grid gap-3 sm:grid-cols-2" @submit.prevent="apply">
-      <label class="min-w-0 flex-1 text-sm"
+      <label class="field-label"
         >Action
-        <select v-model="kind" class="field-input mt-1 w-full" :disabled="store.saving">
+        <select v-model="kind" class="field-input" :disabled="store.saving">
           <option value="complete">Complete</option>
           <option value="project">Move to project</option>
           <option value="priority">Set priority</option>
@@ -84,32 +85,27 @@ async function apply() {
           <option value="delete">Delete</option>
         </select>
       </label>
-      <label v-if="kind === 'project'" class="min-w-0 flex-1 text-sm"
+      <label v-if="kind === 'project'" class="field-label"
         >Destination project
-        <select v-model="projectId" class="field-input mt-1 w-full" :disabled="store.saving">
+        <select v-model="projectId" class="field-input" :disabled="store.saving">
           <option value="">No project</option>
           <option v-for="project in availableProjects" :key="project.id" :value="project.id">
             {{ project.name }}
           </option>
         </select>
       </label>
-      <label v-if="kind === 'priority'" class="min-w-0 flex-1 text-sm"
+      <label v-if="kind === 'priority'" class="field-label"
         >Priority
-        <select v-model="priority" class="field-input mt-1 w-full" :disabled="store.saving">
+        <select v-model="priority" class="field-input" :disabled="store.saving">
           <option value="low">Low</option>
           <option value="medium">Medium</option>
           <option value="high">High</option>
           <option value="urgent">Urgent</option>
         </select>
       </label>
-      <label v-if="kind === 'label'" class="min-w-0 flex-1 text-sm"
+      <label v-if="kind === 'label'" class="field-label"
         >Label
-        <input
-          v-model="label"
-          class="field-input mt-1 w-full"
-          maxlength="80"
-          :disabled="store.saving"
-        />
+        <input v-model="label" class="field-input" maxlength="80" :disabled="store.saving" />
       </label>
       <button
         type="submit"
@@ -119,7 +115,7 @@ async function apply() {
         {{ store.bulkTaskPending ? 'Applying…' : 'Apply to selected' }}
       </button>
     </form>
-    <p class="mt-2 text-xs text-slate-500">
+    <p class="mt-3 text-xs leading-5 text-slate-500 dark:text-slate-400">
       Only selected tasks change. Parent relationships and repeat settings are preserved; hierarchy
       restrictions still apply.
     </p>
@@ -127,7 +123,7 @@ async function apply() {
       <p v-if="!store.bulkTaskPending && store.bulkTaskResults.length">
         {{ saved }} saved. {{ failures.length }} not confirmed.
       </p>
-      <p v-if="!store.bulkTaskPending && failures.length">
+      <p v-if="!store.bulkTaskPending && failures.length" class="text-rose-700 dark:text-rose-300">
         Reload and review these tasks before trying again. Successful changes are not rolled back.
       </p>
       <ul

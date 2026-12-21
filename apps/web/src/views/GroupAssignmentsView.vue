@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, RouterLink, useRoute } from 'vue-router'
+import { ChevronLeft, Plus, RefreshCw } from '@lucide/vue'
 import * as api from '../api/client'
 import type { GroupAssignment, GroupAssignmentUndo } from '../api/types'
 import SafeMarkdown from '../components/SafeMarkdown.vue'
@@ -32,6 +33,7 @@ const {
   canWrite,
 } = assignments
 const acknowledgement = ref(false)
+const roleLabel = (role: string) => role.charAt(0).toUpperCase() + role.slice(1)
 const titleInput = ref<HTMLInputElement | null>(null)
 interface Draft {
   id: string | null
@@ -241,6 +243,11 @@ watch(
   },
   { flush: 'sync' },
 )
+watch(report, async (value, previous) => {
+  if (!value || value.assignment.id === previous?.assignment.id) return
+  await nextTick()
+  document.getElementById('shared-progress-heading')?.focus({ preventScroll: true })
+})
 onBeforeUnmount(() => {
   clearInterval(clock)
   window.removeEventListener('beforeunload', beforeUnload)
@@ -248,17 +255,17 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="mx-auto min-w-0 max-w-6xl space-y-6 px-5 py-10 sm:px-8 lg:px-12 lg:py-14">
-    <header class="flex flex-wrap items-start justify-between gap-4">
+  <div class="mx-auto min-w-0 max-w-5xl space-y-6 px-5 py-10 sm:px-8 lg:px-12 lg:py-14">
+    <header class="flex flex-wrap items-end justify-between gap-4">
       <div class="min-w-0">
         <RouterLink
           :to="{ name: 'groups' }"
-          class="text-sm font-medium text-slate-600 underline underline-offset-4 dark:text-slate-300"
-          >Back to Groups</RouterLink
+          class="-ml-1 inline-flex min-h-10 items-center gap-1 rounded-md px-1 text-sm font-medium text-slate-600 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 dark:text-slate-300 dark:hover:text-white"
+          ><ChevronLeft :size="16" aria-hidden="true" />Back to Groups</RouterLink
         >
-        <h1 class="page-title mt-3">Assignments</h1>
-        <p v-if="group" class="page-description break-words">
-          {{ group.name }} · {{ group.my_role }}
+        <h1 class="page-title mt-2">Assignments</h1>
+        <p v-if="group" class="page-description break-words [overflow-wrap:anywhere]">
+          {{ group.name }} · {{ roleLabel(group.my_role) }}
         </p>
       </div>
       <div class="flex flex-wrap gap-2">
@@ -268,6 +275,7 @@ onBeforeUnmount(() => {
           :disabled="loading || busy"
           @click="assignments.refresh"
         >
+          <RefreshCw :size="14" aria-hidden="true" :class="{ 'animate-spin': loading }" />
           Refresh
         </button>
         <button
@@ -277,24 +285,27 @@ onBeforeUnmount(() => {
           :disabled="!canWrite || !!draft"
           @click="beginDraft()"
         >
-          New assignment
+          <Plus :size="15" aria-hidden="true" /> New assignment
         </button>
       </div>
     </header>
     <p
       v-if="error"
       role="alert"
-      class="rounded-md border border-rose-300 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200"
+      class="rounded-lg border border-rose-300 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200"
     >
       {{ error }}
     </p>
-    <p v-if="message" role="status" class="text-sm text-emerald-800 dark:text-emerald-300">
+    <p v-if="message" role="status" class="text-sm text-emerald-700 dark:text-emerald-400">
       {{ message }}
     </p>
-    <p v-if="loading" role="status" class="text-sm text-slate-600 dark:text-slate-400">
+    <p v-if="loading" role="status" class="text-sm text-slate-500 dark:text-slate-400">
       Loading group assignments…
     </p>
-    <p v-if="!enabled && !loading && !error" class="text-sm">
+    <p
+      v-if="!enabled && !loading && !error"
+      class="text-sm leading-6 text-slate-500 dark:text-slate-400"
+    >
       Groups are not available on this server.
     </p>
     <p v-if="stale && group && !loading" class="text-sm text-amber-800 dark:text-amber-300">
@@ -303,15 +314,15 @@ onBeforeUnmount(() => {
 
     <form
       v-if="draft"
-      class="min-w-0 rounded-md border border-slate-300 bg-white p-5 dark:border-slate-700 dark:bg-slate-950"
+      class="min-w-0 rounded-lg border border-slate-300 bg-white p-5 sm:p-6 dark:border-slate-700 dark:bg-slate-950"
       aria-label="Assignment draft"
       @submit.prevent="save"
     >
-      <h2 class="font-semibold">
+      <h2 class="text-base font-semibold text-slate-950 dark:text-white">
         {{ draft.id ? 'Edit shared assignment' : 'New shared assignment' }}
       </h2>
-      <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">
-        This definition is shared with the group. Completion stays individual.
+      <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        Everyone in the group sees this definition. Completion stays individual.
       </p>
       <p v-if="!draftScope || !leader" class="mt-3 text-sm text-amber-800 dark:text-amber-300">
         Your group access or membership changed. Your draft is retained for copying, but cannot be
@@ -319,7 +330,7 @@ onBeforeUnmount(() => {
       </p>
       <div
         v-if="draft.id && latest && latest.version !== draft.version"
-        class="mt-4 space-y-3 rounded-md border border-amber-300 p-3 text-sm dark:border-amber-800"
+        class="mt-4 space-y-3 rounded-lg border border-amber-300 p-4 text-sm dark:border-amber-800"
       >
         <p class="font-medium">
           The assignment changed. Review the current definition before adopting its version.
@@ -332,7 +343,9 @@ onBeforeUnmount(() => {
             class="min-w-0 break-words [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto"
           />
         </div>
-        <p>{{ deadline(latest) }} · {{ latest.state }}</p>
+        <p class="text-slate-600 dark:text-slate-300">
+          {{ deadline(latest) }} · {{ latest.state === 'closed' ? 'Closed' : 'Open' }}
+        </p>
         <button
           type="button"
           class="secondary-button"
@@ -353,7 +366,7 @@ onBeforeUnmount(() => {
         id="assignment-title"
         ref="titleInput"
         v-model="draft.title"
-        class="field-input mt-2"
+        class="field-input"
         maxlength="240"
         required
         :disabled="busy"
@@ -362,19 +375,26 @@ onBeforeUnmount(() => {
       <textarea
         id="assignment-description"
         v-model="draft.description"
-        class="field-input mt-2 min-h-28"
+        class="field-input h-auto min-h-28 py-2 leading-6"
         maxlength="10000"
         rows="4"
         :disabled="busy"
+        aria-describedby="assignment-description-help"
       />
-      <div class="mt-4 grid min-w-0 gap-4 sm:grid-cols-2">
+      <p
+        id="assignment-description-help"
+        class="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400"
+      >
+        Markdown formatting is supported. Images and embeds are not shown.
+      </p>
+      <div class="mt-4 grid min-w-0 gap-4 sm:grid-cols-3">
         <div class="min-w-0">
           <label class="field-label" for="assignment-date">Deadline date</label
           ><input
             id="assignment-date"
             v-model="draft.date"
             type="date"
-            class="field-input mt-2 min-w-0"
+            class="field-input min-w-0"
             min="1900-01-01"
             max="9999-12-31"
             :disabled="busy"
@@ -387,21 +407,23 @@ onBeforeUnmount(() => {
             v-model="draft.time"
             type="time"
             :step="draft.time.length > 5 && draft.time.slice(6) !== '00' ? 1 : 60"
-            class="field-input mt-2 min-w-0"
+            class="field-input min-w-0"
             :disabled="busy || !draft.date"
           />
         </div>
+        <div class="min-w-0">
+          <label class="field-label" for="assignment-timezone">Deadline timezone (IANA)</label
+          ><input
+            id="assignment-timezone"
+            v-model="draft.timezone"
+            class="field-input"
+            maxlength="64"
+            required
+            :disabled="busy"
+          />
+        </div>
       </div>
-      <label class="field-label mt-4" for="assignment-timezone">Deadline timezone (IANA)</label
-      ><input
-        id="assignment-timezone"
-        v-model="draft.timezone"
-        class="field-input mt-2"
-        maxlength="64"
-        required
-        :disabled="busy"
-      />
-      <p class="mt-2 text-xs leading-5 text-slate-600 dark:text-slate-400">
+      <p class="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">
         Date-only deadlines use 23:59. Shared deadlines do not reserve personal work time.
       </p>
       <template v-if="draft.id"
@@ -409,17 +431,17 @@ onBeforeUnmount(() => {
         ><select
           id="assignment-state"
           v-model="draft.state"
-          class="field-input mt-2"
+          class="field-input sm:max-w-xs"
           :disabled="busy"
         >
           <option value="open">Open</option>
           <option value="closed">Closed history</option>
         </select>
-        <p class="mt-2 text-xs leading-5 text-slate-600 dark:text-slate-400">
+        <p class="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">
           Closing removes active work without completing members. Edits preserve their completion.
         </p></template
       >
-      <div class="mt-5 flex flex-wrap gap-2">
+      <div class="mt-6 flex flex-wrap gap-2">
         <button class="primary-button" type="submit" :disabled="!canSave">
           {{ draft.id ? 'Save assignment' : 'Publish assignment' }}</button
         ><button class="secondary-button" type="button" :disabled="busy" @click="dismissDraft">
@@ -429,63 +451,19 @@ onBeforeUnmount(() => {
     </form>
 
     <template v-if="group">
-      <section
-        v-if="preferences"
-        class="rounded-md border border-slate-200 p-5 dark:border-slate-800"
-        aria-labelledby="progress-privacy-heading"
+      <div
+        class="inline-flex max-w-full flex-wrap rounded-lg border border-slate-200 p-1 dark:border-slate-800"
+        role="group"
+        aria-label="Assignment lifecycle"
       >
-        <h2 id="progress-privacy-heading" class="text-sm font-semibold">Your progress privacy</h2>
-        <template v-if="preferences.share_progress">
-          <p class="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-400">
-            Your progress in this group is shared with the owner and all current and future leaders.
-            Other members cannot see it. Stopping sharing removes live leader access, not copies
-            already downloaded.
-          </p>
-          <p
-            v-if="preferences.notice_version !== GROUP_PROGRESS_NOTICE_VERSION"
-            class="mt-2 text-sm"
-          >
-            This sharing was accepted with a different notice version. You can stop sharing below.
-          </p>
-          <button
-            type="button"
-            class="secondary-button mt-3"
-            :disabled="!canWrite"
-            @click="share(false)"
-          >
-            Stop sharing progress
-          </button>
-        </template>
-        <template v-else>
-          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">
-            Your completion is private. Sharing is optional and does not affect participation.
-          </p>
-          <label class="mt-3 flex items-start gap-3 text-sm leading-6"
-            ><input
-              v-model="acknowledgement"
-              type="checkbox"
-              class="mt-1.5 shrink-0"
-              :disabled="!canWrite"
-            /><span
-              >I agree to share my progress in this group with the owner and all current and future
-              leaders. Peers cannot see it. I can stop sharing at any time; downloaded copies cannot
-              be recalled.</span
-            ></label
-          >
-          <button
-            type="button"
-            class="secondary-button mt-3"
-            :disabled="!canWrite || !acknowledgement"
-            @click="share(true)"
-          >
-            Enable progress sharing
-          </button>
-        </template>
-      </section>
-      <nav class="flex flex-wrap gap-2" aria-label="Assignment lifecycle">
         <button
           type="button"
-          :class="lifecycle === 'open' ? 'primary-button' : 'secondary-button'"
+          class="min-h-10 rounded-md px-3 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:opacity-60"
+          :class="
+            lifecycle === 'open'
+              ? 'bg-slate-100 text-slate-950 dark:bg-slate-800 dark:text-white'
+              : 'text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white'
+          "
           :aria-pressed="lifecycle === 'open'"
           :disabled="loading || busy"
           @click="assignments.changeState('open')"
@@ -493,44 +471,66 @@ onBeforeUnmount(() => {
           Open assignments</button
         ><button
           type="button"
-          :class="lifecycle === 'closed' ? 'primary-button' : 'secondary-button'"
+          class="min-h-10 rounded-md px-3 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:opacity-60"
+          :class="
+            lifecycle === 'closed'
+              ? 'bg-slate-100 text-slate-950 dark:bg-slate-800 dark:text-white'
+              : 'text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white'
+          "
           :aria-pressed="lifecycle === 'closed'"
           :disabled="loading || busy"
           @click="assignments.changeState('closed')"
         >
           Closed history
         </button>
-      </nav>
-      <p v-if="lifecycle === 'closed'" class="text-sm text-slate-600 dark:text-slate-400">
+      </div>
+      <p v-if="lifecycle === 'closed'" class="text-sm text-slate-500 dark:text-slate-400">
         Closed history is not active work. Your completion is preserved.
       </p>
-      <p v-if="!items.length && !loading" class="text-sm text-slate-600 dark:text-slate-400">
-        {{ lifecycle === 'open' ? 'No open assignments.' : 'No closed assignments.' }}
-      </p>
+      <div
+        v-if="!items.length && !loading"
+        class="rounded-lg border border-dashed border-slate-300 p-6 text-sm dark:border-slate-700"
+      >
+        <p class="font-medium text-slate-700 dark:text-slate-200">
+          {{ lifecycle === 'open' ? 'No open assignments.' : 'No closed assignments.' }}
+        </p>
+        <p class="mt-1 leading-6 text-slate-500 dark:text-slate-400">
+          {{
+            lifecycle === 'closed'
+              ? 'Closed assignments appear here after a leader closes them.'
+              : leader
+                ? 'Use New assignment to share work with the group.'
+                : 'Assignments shared by group leaders will appear here.'
+          }}
+        </p>
+      </div>
       <div class="space-y-4">
         <article
           v-for="row in items"
           :key="row.id"
-          class="min-w-0 rounded-md border border-slate-200 p-5 dark:border-slate-800"
+          class="min-w-0 rounded-lg border border-slate-200 p-5 dark:border-slate-800"
           :aria-labelledby="`assignment-${row.id}`"
         >
           <div class="flex flex-wrap items-start justify-between gap-3">
             <h2
               :id="`assignment-${row.id}`"
-              class="min-w-0 break-words font-semibold [overflow-wrap:anywhere]"
+              class="min-w-0 break-words text-base font-semibold text-slate-950 [overflow-wrap:anywhere] dark:text-white"
             >
               {{ row.title }}
             </h2>
-            <span class="text-xs font-medium text-slate-600 dark:text-slate-400">{{
-              row.state === 'closed' ? 'Closed history' : 'Open'
-            }}</span>
+            <span
+              class="inline-flex shrink-0 items-center rounded-full border border-slate-200 px-2 py-0.5 text-xs font-medium text-slate-600 dark:border-slate-700 dark:text-slate-400"
+              >{{ row.state === 'closed' ? 'Closed history' : 'Open' }}</span
+            >
           </div>
-          <p class="mt-2 break-words text-sm text-slate-600 dark:text-slate-400">
+          <p class="mt-1 break-words text-sm text-slate-500 dark:text-slate-400">
             {{ deadline(row) }}
           </p>
-          <details v-if="row.description" class="mt-3 text-sm">
-            <summary class="cursor-pointer py-2 font-medium">Instructions</summary>
-            <div class="mt-2">
+          <details v-if="row.description" class="mt-2 text-sm">
+            <summary class="cursor-pointer py-2 font-medium text-slate-700 dark:text-slate-200">
+              Instructions
+            </summary>
+            <div class="mt-1">
               <SafeMarkdown
                 :source="row.description"
                 formatting-only
@@ -538,7 +538,20 @@ onBeforeUnmount(() => {
               />
             </div>
           </details>
-          <p class="mt-3 text-sm font-medium">
+          <p
+            class="mt-3 flex items-center gap-2 text-sm font-medium"
+            :class="
+              row.my_progress.completed_at
+                ? 'text-emerald-700 dark:text-emerald-400'
+                : 'text-slate-600 dark:text-slate-300'
+            "
+          >
+            <!-- Status marks are CSS, not SVG icons: shared cards render no media elements. -->
+            <span
+              class="size-2.5 shrink-0 rounded-full border-2 border-current"
+              :class="{ 'bg-current': row.my_progress.completed_at }"
+              aria-hidden="true"
+            />
             {{
               row.my_progress.completed_at
                 ? 'You completed this assignment.'
@@ -554,7 +567,7 @@ onBeforeUnmount(() => {
           </p>
           <div class="mt-4 flex flex-wrap gap-2">
             <button
-              class="secondary-button"
+              :class="row.my_progress.completed_at ? 'secondary-button' : 'primary-button'"
               type="button"
               :disabled="!canWrite"
               @click="complete(row)"
@@ -572,11 +585,12 @@ onBeforeUnmount(() => {
                 class="secondary-button"
                 type="button"
                 :disabled="!canWrite"
+                :aria-expanded="report?.assignment.id === row.id"
                 @click="assignments.showReport(row)"
               >
                 View shared progress</button
               ><button
-                class="secondary-button text-rose-700 dark:text-rose-300"
+                class="secondary-button text-rose-700 dark:text-rose-400"
                 type="button"
                 :disabled="!canWrite || draft?.id === row.id"
                 @click="remove(row)"
@@ -585,6 +599,69 @@ onBeforeUnmount(() => {
               </button></template
             >
           </div>
+          <section
+            v-if="report && leader && report.assignment.id === row.id"
+            class="mt-5 border-t border-slate-200 pt-4 dark:border-slate-800"
+            aria-labelledby="shared-progress-heading"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h3
+                id="shared-progress-heading"
+                tabindex="-1"
+                class="text-sm font-semibold text-slate-900 outline-none dark:text-slate-100"
+              >
+                Shared progress
+                <span
+                  v-if="report.data.items.length"
+                  class="font-normal text-slate-500 dark:text-slate-400"
+                  >· {{ report.data.items.filter((entry) => entry.completed_at).length }} of
+                  {{ report.data.items.length }} completed</span
+                >
+              </h3>
+              <button type="button" class="secondary-button" @click="report = null">
+                Close report
+              </button>
+            </div>
+            <p class="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
+              Only members who opted in are listed. This is not a class-wide completion report.
+              Refresh rechecks current access.
+            </p>
+            <p
+              v-if="!report.data.items.length"
+              class="mt-3 text-sm text-slate-600 dark:text-slate-300"
+            >
+              No members are sharing progress for this assignment.
+            </p>
+            <ul class="mt-2 divide-y divide-slate-200 dark:divide-slate-800">
+              <li
+                v-for="entry in report.data.items"
+                :key="entry.user_id"
+                class="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
+              >
+                <span class="break-all">@{{ entry.handle }}</span
+                ><span
+                  class="inline-flex items-center gap-1.5"
+                  :class="
+                    entry.completed_at
+                      ? 'text-emerald-700 dark:text-emerald-400'
+                      : 'text-slate-500 dark:text-slate-400'
+                  "
+                  ><span
+                    v-if="entry.completed_at"
+                    class="size-2 shrink-0 rounded-full bg-current"
+                    aria-hidden="true"
+                  />{{ entry.completed_at ? 'Completed' : 'Not completed'
+                  }}{{
+                    entry.completed_at &&
+                    entry.seen_assignment_version != null &&
+                    entry.seen_assignment_version < report.assignment.version
+                      ? ' · Definition changed'
+                      : ''
+                  }}</span
+                >
+              </li>
+            </ul>
+          </section>
         </article>
       </div>
       <button
@@ -597,61 +674,25 @@ onBeforeUnmount(() => {
         Load more assignments
       </button>
       <section
-        v-if="report && leader"
-        class="rounded-md border border-slate-300 p-5 dark:border-slate-700"
-        aria-labelledby="shared-progress-heading"
-      >
-        <div class="flex flex-wrap justify-between gap-3">
-          <h2 id="shared-progress-heading" class="font-semibold">Shared progress</h2>
-          <button type="button" class="secondary-button" @click="report = null">
-            Close report
-          </button>
-        </div>
-        <p class="mt-3 break-words text-sm font-medium">{{ report.assignment.title }}</p>
-        <p class="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-400">
-          Only members who opted in are listed. This is not a class-wide completion report. Refresh
-          rechecks current access.
-        </p>
-        <p v-if="!report.data.items.length" class="mt-4 text-sm">
-          No members are sharing progress for this assignment.
-        </p>
-        <ul class="mt-4 divide-y divide-slate-200 dark:divide-slate-800">
-          <li
-            v-for="row in report.data.items"
-            :key="row.user_id"
-            class="flex flex-wrap justify-between gap-2 py-3 text-sm"
-          >
-            <span class="break-words">@{{ row.handle }}</span
-            ><span
-              >{{ row.completed_at ? 'Completed' : 'Not completed'
-              }}{{
-                row.completed_at &&
-                row.seen_assignment_version != null &&
-                row.seen_assignment_version < report.assignment.version
-                  ? ' · Definition changed'
-                  : ''
-              }}</span
-            >
-          </li>
-        </ul>
-      </section>
-      <section
         v-if="leader && undos.length"
-        class="rounded-md border border-slate-200 p-5 dark:border-slate-800"
+        class="rounded-lg border border-slate-200 p-5 dark:border-slate-800"
         aria-labelledby="assignment-recovery-heading"
       >
-        <h2 id="assignment-recovery-heading" class="text-sm font-semibold">
+        <h2
+          id="assignment-recovery-heading"
+          class="text-sm font-semibold text-slate-900 dark:text-slate-100"
+        >
           Recent assignment deletions
         </h2>
-        <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">
+        <p class="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">
           Undo lasts 60 seconds and requires unchanged group membership. There is no
           permanent-delete fallback.
         </p>
-        <ul class="mt-3 space-y-3">
+        <ul class="mt-2 divide-y divide-slate-200 dark:divide-slate-800">
           <li
             v-for="receipt in undos"
             :key="receipt.id"
-            class="flex flex-wrap items-center justify-between gap-3 text-sm"
+            class="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
           >
             <span class="min-w-0 break-words">{{ receipt.title }}</span
             ><button
@@ -675,7 +716,71 @@ onBeforeUnmount(() => {
           Load more deletions
         </button>
       </section>
-      <details v-if="usage" class="text-xs leading-5 text-slate-600 dark:text-slate-400">
+      <section
+        v-if="preferences"
+        class="rounded-lg border border-slate-200 p-5 dark:border-slate-800"
+        aria-labelledby="progress-privacy-heading"
+      >
+        <div class="flex flex-wrap items-center gap-2">
+          <h2
+            id="progress-privacy-heading"
+            class="text-sm font-semibold text-slate-900 dark:text-slate-100"
+          >
+            Your progress privacy
+          </h2>
+          <span
+            class="inline-flex items-center rounded-full border border-slate-200 px-2 py-0.5 text-xs font-medium text-slate-600 dark:border-slate-700 dark:text-slate-400"
+            >{{ preferences.share_progress ? 'Shared with leaders' : 'Private' }}</span
+          >
+        </div>
+        <template v-if="preferences.share_progress">
+          <p class="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
+            Your progress in this group is shared with the owner and all current and future leaders.
+            Other members cannot see it. Stopping sharing removes live leader access, not copies
+            already downloaded.
+          </p>
+          <p
+            v-if="preferences.notice_version !== GROUP_PROGRESS_NOTICE_VERSION"
+            class="mt-2 text-sm text-amber-800 dark:text-amber-300"
+          >
+            This sharing was accepted with a different notice version. You can stop sharing below.
+          </p>
+          <button
+            type="button"
+            class="secondary-button mt-3"
+            :disabled="!canWrite"
+            @click="share(false)"
+          >
+            Stop sharing progress
+          </button>
+        </template>
+        <template v-else>
+          <p class="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
+            Your completion is private. Sharing is optional and does not affect participation.
+          </p>
+          <label class="mt-3 flex items-start gap-3 text-sm leading-6"
+            ><input
+              v-model="acknowledgement"
+              type="checkbox"
+              class="mt-1 size-4 shrink-0 accent-slate-900 dark:accent-slate-200"
+              :disabled="!canWrite"
+            /><span
+              >I agree to share my progress in this group with the owner and all current and future
+              leaders. Peers cannot see it. I can stop sharing at any time; downloaded copies cannot
+              be recalled.</span
+            ></label
+          >
+          <button
+            type="button"
+            class="secondary-button mt-3"
+            :disabled="!canWrite || !acknowledgement"
+            @click="share(true)"
+          >
+            Enable progress sharing
+          </button>
+        </template>
+      </section>
+      <details v-if="usage" class="text-xs leading-5 text-slate-500 dark:text-slate-400">
         <summary class="cursor-pointer py-2">Group content capacity</summary>
         <p class="mt-2">
           {{ usage.used_records.toLocaleString() }} /

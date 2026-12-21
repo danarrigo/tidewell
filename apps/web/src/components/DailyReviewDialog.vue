@@ -1,15 +1,27 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { X } from '@lucide/vue'
-import type { ReviewDecisionAction } from '../api/types'
+import {
+  DialogContent,
+  DialogDescription,
+  DialogOverlay,
+  DialogPortal,
+  DialogRoot,
+  DialogTitle,
+} from 'reka-ui'
+import type { DailyReview, ReviewDecisionAction } from '../api/types'
 import { useWorkspaceStore } from '../stores/workspace'
 
 const store = useWorkspaceStore()
-const dismissedReviewId = ref<string | null>(null)
+// Dismissal is tied to the review object that was shown, so choosing "Review day" again
+// (which fetches the review anew) reopens it after "Review later".
+const dismissedReview = ref<DailyReview | null>(null)
 const actions = ref<Record<string, ReviewDecisionAction>>({})
 const rescheduleDates = ref<Record<string, string>>({})
-const visible = computed(
-  () => store.dailyReview && store.dailyReview.id !== dismissedReviewId.value,
+const submitting = ref(false)
+const submitError = ref('')
+const visible = computed(() =>
+  Boolean(store.dailyReview && store.dailyReview !== dismissedReview.value),
 )
 const canComplete = computed(() =>
   Boolean(
@@ -20,10 +32,16 @@ const canComplete = computed(() =>
     ),
   ),
 )
+const options = [
+  ['carry_forward', 'Carry forward'],
+  ['reschedule', 'Reschedule'],
+  ['remove', 'Remove'],
+] as const
 
 watch(
   () => store.dailyReview,
   (review) => {
+    submitError.value = ''
     if (!review) return
     actions.value = Object.fromEntries(
       review.unfinished_tasks.map((task) => [task.id, 'carry_forward' as const]),
@@ -33,99 +51,111 @@ watch(
   { immediate: true },
 )
 
+function dismiss() {
+  dismissedReview.value = store.dailyReview
+}
+
+function updateOpen(open: boolean) {
+  if (!open) dismiss()
+}
+
 async function completeReview() {
   const review = store.dailyReview
-  if (!review || !canComplete.value) return
-  await store.completeDailyReview(
-    review.unfinished_tasks.map((task) => ({
-      task_id: task.id,
-      action: actions.value[task.id]!,
-      due_at:
-        actions.value[task.id] === 'reschedule'
-          ? new Date(`${rescheduleDates.value[task.id]}T23:59:00`).toISOString()
-          : null,
-    })),
-  )
+  if (!review || !canComplete.value || submitting.value) return
+  submitting.value = true
+  submitError.value = ''
+  try {
+    await store.completeDailyReview(
+      review.unfinished_tasks.map((task) => ({
+        task_id: task.id,
+        action: actions.value[task.id]!,
+        due_at:
+          actions.value[task.id] === 'reschedule'
+            ? new Date(`${rescheduleDates.value[task.id]}T23:59:00`).toISOString()
+            : null,
+      })),
+    )
+  } catch {
+    submitError.value = 'Could not save the review. Your choices are kept. Try again.'
+  } finally {
+    submitting.value = false
+  }
 }
 </script>
 
 <template>
-  <div
-    v-if="visible && store.dailyReview"
-    class="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-slate-950/40 p-4 backdrop-blur-[1px]"
-    role="presentation"
-  >
-    <section
-      class="my-auto w-full max-w-xl rounded-lg bg-white p-6 shadow-2xl dark:bg-slate-950 sm:p-8"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="daily-review-heading"
-      @keydown.esc="dismissedReviewId = store.dailyReview?.id ?? null"
-    >
-      <div class="flex items-start justify-between gap-4">
-        <div>
-          <p class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">
-            Daily review
-          </p>
-          <h2 id="daily-review-heading" class="mt-2 text-2xl font-semibold tracking-[-0.03em]">
-            What should move forward?
-          </h2>
-          <p class="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-            Decide what to do with yesterday's unfinished focus tasks.
-          </p>
-        </div>
-        <button
-          class="icon-button"
-          type="button"
-          aria-label="Review later"
-          @click="dismissedReviewId = store.dailyReview?.id ?? null"
-        >
-          <X :size="18" />
-        </button>
-      </div>
-
-      <form class="mt-7" @submit.prevent="completeReview">
-        <fieldset
-          v-for="task in store.dailyReview.unfinished_tasks"
-          :key="task.id"
-          class="border-t border-slate-200 py-5 first:border-t-0 dark:border-slate-800"
-        >
-          <legend class="mb-3 text-sm font-medium">{{ task.title }}</legend>
-          <div class="grid gap-2 sm:grid-cols-3">
-            <label
-              v-for="option in [
-                ['carry_forward', 'Carry forward'],
-                ['reschedule', 'Reschedule'],
-                ['remove', 'Remove'],
-              ] as const"
-              :key="option[0]"
-              class="flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 px-3 py-2 text-xs dark:border-slate-800"
-            >
-              <input v-model="actions[task.id]" type="radio" :name="task.id" :value="option[0]" />
-              {{ option[1] }}
-            </label>
+  <DialogRoot :open="visible" @update:open="updateOpen">
+    <DialogPortal>
+      <DialogOverlay class="fixed inset-0 z-50 bg-slate-950/30 data-[state=open]:animate-fade-in" />
+      <DialogContent
+        v-if="store.dailyReview"
+        class="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl outline-none dark:border-slate-800 dark:bg-slate-950 sm:p-6"
+      >
+        <div class="flex items-start justify-between gap-4">
+          <div class="min-w-0">
+            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Daily review</p>
+            <DialogTitle class="mt-1 text-lg font-semibold tracking-tight">
+              What should move forward?
+            </DialogTitle>
+            <DialogDescription class="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">
+              {{
+                store.dailyReview.unfinished_tasks.length
+                  ? "Decide what to do with yesterday's unfinished focus tasks."
+                  : "Yesterday's focus tasks are all done. Complete the review to start fresh."
+              }}
+            </DialogDescription>
           </div>
-          <label v-if="actions[task.id] === 'reschedule'" class="mt-3 block">
-            <span class="field-label">New deadline</span>
-            <input v-model="rescheduleDates[task.id]" class="field-input" type="date" required />
-          </label>
-        </fieldset>
-
-        <div
-          class="mt-3 flex justify-end gap-2 border-t border-slate-200 pt-5 dark:border-slate-800"
-        >
-          <button
-            class="secondary-button"
-            type="button"
-            @click="dismissedReviewId = store.dailyReview?.id ?? null"
-          >
-            Review later
-          </button>
-          <button class="primary-button" type="submit" :disabled="!canComplete">
-            Complete review
+          <button class="icon-button" type="button" aria-label="Close" @click="dismiss">
+            <X :size="18" aria-hidden="true" />
           </button>
         </div>
-      </form>
-    </section>
-  </div>
+
+        <form class="mt-5" @submit.prevent="completeReview">
+          <fieldset
+            v-for="task in store.dailyReview.unfinished_tasks"
+            :key="task.id"
+            class="border-t border-slate-200 py-4 dark:border-slate-800"
+            :disabled="submitting"
+          >
+            <legend class="float-left mb-3 w-full text-sm font-medium [overflow-wrap:anywhere]">
+              {{ task.title }}
+            </legend>
+            <div class="clear-left grid gap-2 sm:grid-cols-3">
+              <label
+                v-for="option in options"
+                :key="option[0]"
+                class="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm transition hover:border-slate-300 has-[:checked]:border-slate-900 has-[:checked]:bg-slate-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-slate-400 dark:border-slate-800 dark:hover:border-slate-700 dark:has-[:checked]:border-slate-300 dark:has-[:checked]:bg-slate-900"
+              >
+                <input
+                  v-model="actions[task.id]"
+                  class="accent-slate-900 focus-visible:outline-none dark:accent-white"
+                  type="radio"
+                  :name="task.id"
+                  :value="option[0]"
+                />
+                {{ option[1] }}
+              </label>
+            </div>
+            <label v-if="actions[task.id] === 'reschedule'" class="field-label mt-3">
+              New deadline
+              <input v-model="rescheduleDates[task.id]" class="field-input" type="date" required />
+            </label>
+          </fieldset>
+
+          <p v-if="submitError" class="mt-2 text-sm text-rose-700 dark:text-rose-300" role="alert">
+            {{ submitError }}
+          </p>
+
+          <div
+            class="mt-2 flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-5 dark:border-slate-800"
+          >
+            <button class="secondary-button" type="button" @click="dismiss">Review later</button>
+            <button class="primary-button" type="submit" :disabled="!canComplete || submitting">
+              {{ submitting ? 'Saving…' : 'Complete review' }}
+            </button>
+          </div>
+        </form>
+      </DialogContent>
+    </DialogPortal>
+  </DialogRoot>
 </template>

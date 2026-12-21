@@ -41,43 +41,57 @@ function signIn() {
         class="mx-auto grid max-w-6xl gap-12 px-5 py-16 sm:px-8 sm:py-24 lg:grid-cols-[1.15fr_0.85fr] lg:items-center"
       >
         <div>
-          <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
+          <p
+            class="text-xs font-medium uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400"
+          >
             Daily command center
           </p>
           <h1 class="mt-5 max-w-2xl text-4xl font-semibold tracking-[-0.055em] sm:text-6xl">
             Plan what matters without scattering your attention.
           </h1>
-          <p class="mt-6 max-w-xl text-base leading-8 text-slate-500 dark:text-slate-400">
+          <p
+            class="mt-6 max-w-xl text-base leading-7 text-slate-600 dark:text-slate-400 sm:leading-8"
+          >
             Tidewell brings tasks, projects, notes, priorities, and calendars into one calm
             workspace. Schedule work directly on your day and keep optional Google Calendar
             synchronization under your control.
           </p>
         </div>
 
-        <div class="border-t border-slate-200 pt-8 dark:border-slate-800 lg:border lg:p-8">
-          <p class="text-sm font-semibold">Open your workspace</p>
+        <div
+          class="border-t border-slate-200 pt-8 dark:border-slate-800 lg:rounded-xl lg:border lg:p-8"
+        >
+          <h2 class="text-base font-semibold">Open your workspace</h2>
+          <p class="mt-1.5 text-sm leading-6 text-slate-600 dark:text-slate-400">
+            Public beta. Sign in with Google to start planning.
+          </p>
           <p
             v-if="authenticationError"
-            class="mt-4 border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100"
+            class="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100"
             role="alert"
           >
             {{ authenticationError }}
           </p>
-          <p class="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-            Public beta. Sign in with Google to start planning.
-          </p>
           <label
-            class="mt-5 flex items-start gap-2 text-xs leading-5 text-slate-500 dark:text-slate-400"
+            class="mt-5 flex cursor-pointer items-start gap-3 text-sm leading-6 text-slate-700 dark:text-slate-300"
           >
-            <input v-model="legalAccepted" class="mt-1" type="checkbox" :disabled="!interactive" />
+            <input
+              v-model="legalAccepted"
+              class="mt-1 size-4 shrink-0 accent-slate-950 dark:accent-white"
+              type="checkbox"
+              :disabled="!interactive"
+            />
             <span>
               I confirm that I am at least 18 and agree to the
-              <RouterLink class="underline" to="/terms">Terms</RouterLink> and acknowledge the
-              <RouterLink class="underline" to="/privacy">Privacy Policy</RouterLink>.
+              <RouterLink class="underline underline-offset-2" to="/terms">Terms</RouterLink> and
+              acknowledge the
+              <RouterLink class="underline underline-offset-2" to="/privacy"
+                >Privacy Policy</RouterLink
+              >.
             </span>
           </label>
           <noscript>
-            <p class="mt-3 text-xs leading-5 text-slate-500 dark:text-slate-400">
+            <p class="mt-3 text-xs leading-5 text-slate-600 dark:text-slate-400">
               Enable JavaScript to sign in. Public information remains available without it.
             </p>
           </noscript>
@@ -86,6 +100,7 @@ function signIn() {
             type="button"
             :disabled="!legalAccepted"
             aria-label="Sign in with Google"
+            aria-describedby="sign-in-requirement"
             @click="signIn"
           >
             <img
@@ -103,7 +118,16 @@ function signIn() {
               height="40"
             />
           </button>
-          <p class="mt-5 text-xs leading-5 text-slate-400">
+          <p
+            v-if="!legalAccepted"
+            id="sign-in-requirement"
+            class="mt-2 text-xs leading-5 text-slate-600 dark:text-slate-400"
+          >
+            Confirm the statement above to enable sign-in.
+          </p>
+          <p
+            class="mt-5 border-t border-slate-200 pt-4 text-xs leading-5 text-slate-500 dark:border-slate-800 dark:text-slate-400"
+          >
             Sign-in shares your Google account identifier, email, name, and profile image with
             Tidewell. Google Calendar access is optional and requested separately when you connect
             it in Settings.
@@ -116,34 +140,50 @@ function signIn() {
           <article
             class="border-b border-slate-200 px-5 py-9 dark:border-slate-800 sm:border-r sm:px-8 lg:border-b-0"
           >
-            <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Focus</p>
+            <p
+              class="text-xs font-medium uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400"
+            >
+              Focus
+            </p>
             <h2 class="mt-3 text-sm font-semibold">Choose today's priorities</h2>
-            <p class="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
+            <p class="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-400">
               Keep the day intentional with focused tasks, reminders, and a lightweight review.
             </p>
           </article>
           <article
             class="border-b border-slate-200 px-5 py-9 dark:border-slate-800 sm:px-8 lg:border-b-0 lg:border-r"
           >
-            <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Plan</p>
+            <p
+              class="text-xs font-medium uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400"
+            >
+              Plan
+            </p>
             <h2 class="mt-3 text-sm font-semibold">Put work on the calendar</h2>
-            <p class="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
+            <p class="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-400">
               Create scheduled tasks from empty time and adjust them in precise 15-minute steps.
             </p>
           </article>
           <article
             class="border-b border-slate-200 px-5 py-9 dark:border-slate-800 sm:border-r sm:px-8 lg:border-b-0"
           >
-            <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Organize</p>
+            <p
+              class="text-xs font-medium uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400"
+            >
+              Organize
+            </p>
             <h2 class="mt-3 text-sm font-semibold">Connect plans and context</h2>
-            <p class="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
+            <p class="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-400">
               Keep standalone tasks, projects, notes, files, and calendar events clearly linked.
             </p>
           </article>
           <article class="px-5 py-9 sm:px-8">
-            <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Own</p>
+            <p
+              class="text-xs font-medium uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400"
+            >
+              Own
+            </p>
             <h2 class="mt-3 text-sm font-semibold">Export or self-host</h2>
-            <p class="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
+            <p class="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-400">
               Export common formats or run the AGPL-licensed application on your own infrastructure.
             </p>
           </article>

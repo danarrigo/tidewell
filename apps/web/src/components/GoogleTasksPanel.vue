@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { RefreshCw } from '@lucide/vue'
 import * as api from '../api/client'
 import type {
   GoogleTaskConflict,
@@ -20,12 +21,22 @@ const queuedChoices = ref(new Set<string>())
 const selectedList = ref('')
 const timezone = ref(Intl.DateTimeFormat().resolvedOptions().timeZone)
 const loading = ref(true)
+const refreshing = ref(false)
 const busy = ref(false)
 const error = ref('')
 const message = ref('')
 let mounted = false
 let request: AbortController | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
+
+async function refreshNow() {
+  refreshing.value = true
+  try {
+    await refresh()
+  } finally {
+    refreshing.value = false
+  }
+}
 
 function schedule() {
   clearTimeout(timer)
@@ -195,51 +206,77 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section
-    aria-labelledby="google-tasks-heading"
-    class="border-b border-slate-200 py-8 dark:border-slate-800"
-  >
-    <h2 id="google-tasks-heading" class="text-sm font-semibold">Google Tasks</h2>
+  <section aria-labelledby="google-tasks-heading" class="py-6" :aria-busy="refreshing || busy">
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div class="flex min-w-0 flex-wrap items-center gap-2">
+        <h3
+          id="google-tasks-heading"
+          class="text-sm font-semibold text-slate-900 dark:text-slate-100"
+        >
+          Google Tasks
+        </h3>
+        <span
+          v-if="status"
+          class="inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium"
+          :class="
+            status.authorized && status.enabled
+              ? 'border-emerald-200 text-emerald-700 dark:border-emerald-900 dark:text-emerald-400'
+              : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-400'
+          "
+          >{{
+            !status.authorized ? 'Not connected' : status.enabled ? 'Sync on' : 'Sync off'
+          }}</span
+        >
+      </div>
+      <button
+        ref="refreshButton"
+        type="button"
+        :disabled="busy"
+        class="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white"
+        @click="refreshNow"
+      >
+        <RefreshCw :size="14" aria-hidden="true" :class="{ 'animate-spin': refreshing }" />
+        Refresh<span class="sr-only"> Tasks status and lists</span>
+      </button>
+    </div>
     <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">
       Sync titles, deadline dates, and completion both ways. Precise deadline times stay in
       Tidewell; scheduled work blocks still use Calendar. Deleting in either app keeps the other
       copy.
     </p>
-    <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">
+    <p class="mt-2 max-w-2xl text-xs leading-5 text-slate-500 dark:text-slate-400">
       Google Tasks is optional. We use its data only for sync, not advertising or AI training.
       Enabling sync shares the fields above with your chosen list. See the
       <RouterLink class="underline underline-offset-4" to="/privacy">Privacy Policy</RouterLink>
       and <RouterLink class="underline underline-offset-4" to="/terms">Terms</RouterLink>.
     </p>
-    <p v-if="error" role="alert" class="mt-3 text-sm text-red-600 dark:text-red-400">{{ error }}</p>
-    <p v-if="message" role="status" class="mt-3 text-sm text-slate-600 dark:text-slate-300">
+    <p v-if="loading && !status" class="mt-4 text-sm text-slate-500 dark:text-slate-400">
+      Checking connection…
+    </p>
+    <p v-if="error" role="alert" class="mt-4 text-sm text-rose-700 dark:text-rose-400">
+      {{ error }}
+    </p>
+    <p v-if="message" role="status" class="mt-4 text-sm text-slate-600 dark:text-slate-300">
       {{ message }}
     </p>
     <div v-if="status" class="mt-4 space-y-4">
-      <a
-        v-if="!status.authorized"
-        :href="connectUrl"
-        class="inline-flex rounded-md bg-slate-950 px-4 py-2 text-sm font-medium text-white dark:bg-white dark:text-slate-950"
-        >Connect Google Tasks</a
-      >
-      <button
-        v-if="!status.authorized && status.enabled"
-        type="button"
-        :disabled="busy"
-        class="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium disabled:opacity-50 dark:border-slate-700"
-        @click="save(false)"
-      >
-        Disable Tasks sync
-      </button>
+      <div v-if="!status.authorized" class="flex flex-wrap gap-2">
+        <a :href="connectUrl" class="primary-button">Connect Google Tasks</a>
+        <button
+          v-if="status.enabled"
+          type="button"
+          :disabled="busy"
+          class="secondary-button"
+          @click="save(false)"
+        >
+          Disable Tasks sync
+        </button>
+      </div>
       <template v-if="status.authorized">
         <div class="flex max-w-lg flex-col items-stretch gap-3 sm:flex-row sm:items-end">
-          <label class="min-w-0 flex-1 text-sm font-medium">
-            Task list
-            <select
-              v-model="selectedList"
-              :disabled="busy || status.enabled"
-              class="mt-2 w-full rounded-md border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-950"
-            >
+          <label class="min-w-0 flex-1">
+            <span class="field-label">Task list</span>
+            <select v-model="selectedList" :disabled="busy || status.enabled" class="field-input">
               <option value="">Choose a list</option>
               <option v-for="list in lists" :key="list.id" :value="list.id">
                 {{ list.title }}
@@ -250,47 +287,37 @@ onBeforeUnmount(() => {
             v-if="!status.enabled"
             type="button"
             :disabled="busy || status.list_create_attempted || !!status.task_list_id"
-            class="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium disabled:opacity-50 dark:border-slate-700"
+            class="secondary-button min-h-11"
             @click="createList"
           >
             Create Tidewell list
           </button>
         </div>
-        <p class="text-sm text-slate-500 dark:text-slate-400">
+        <p class="max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">
           Sync timezone: {{ timezone }}. Enabling sync copies your tasks to this list and imports
           tasks already in it.
         </p>
         <p
           v-if="status.list_create_attempted && !selectedList"
-          class="text-sm text-slate-500 dark:text-slate-400"
+          class="max-w-2xl text-sm leading-6 text-amber-800 dark:text-amber-300"
         >
           An earlier list creation may have succeeded. Refresh lists and choose the existing list.
         </p>
-        <div class="flex flex-wrap gap-3">
+        <div class="flex flex-wrap gap-2">
           <button
             v-if="!status.enabled"
             type="button"
             :disabled="busy || !selectedList"
-            class="rounded-md bg-slate-950 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-white dark:text-slate-950"
+            class="primary-button"
             @click="save(true)"
           >
             Enable Tasks sync
           </button>
           <template v-else>
-            <button
-              type="button"
-              :disabled="busy"
-              class="rounded-md bg-slate-950 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-white dark:text-slate-950"
-              @click="syncNow"
-            >
+            <button type="button" :disabled="busy" class="primary-button" @click="syncNow">
               Sync Tasks now
             </button>
-            <button
-              type="button"
-              :disabled="busy"
-              class="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium disabled:opacity-50 dark:border-slate-700"
-              @click="save(false)"
-            >
+            <button type="button" :disabled="busy" class="secondary-button" @click="save(false)">
               Disable Tasks sync
             </button>
           </template>
@@ -304,13 +331,15 @@ onBeforeUnmount(() => {
             })
           }}
         </p>
-        <p v-if="status.last_error" role="alert" class="text-sm text-red-600 dark:text-red-400">
+        <p v-if="status.last_error" role="alert" class="text-sm text-rose-700 dark:text-rose-400">
           {{ status.last_error }}
         </p>
       </template>
     </div>
-    <div v-if="recoveries.length" class="mt-6 space-y-4">
-      <h3 class="text-sm font-semibold">Unconfirmed task creation</h3>
+    <div v-if="recoveries.length" class="mt-6 space-y-3">
+      <h4 class="text-sm font-semibold text-amber-800 dark:text-amber-300">
+        Unconfirmed task creation
+      </h4>
       <p class="max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">
         Google may already have created these tasks. Check again to find their existing copies
         without creating duplicates. Or leave them unlinked to stop syncing them. Keep the Tidewell
@@ -327,12 +356,12 @@ onBeforeUnmount(() => {
       <article
         v-for="recovery in recoveries"
         :key="recovery.link_id"
-        class="rounded-lg border border-slate-200 p-4 dark:border-slate-800"
+        class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 p-4 dark:border-slate-800"
       >
-        <h4 class="break-words text-sm font-semibold">{{ recovery.title }}</h4>
+        <h5 class="min-w-0 break-words text-sm font-medium">{{ recovery.title }}</h5>
         <button
           type="button"
-          class="secondary-button mt-3"
+          class="secondary-button"
           :disabled="busy"
           @click="leaveUnlinked(recovery)"
         >
@@ -343,9 +372,11 @@ onBeforeUnmount(() => {
         Showing the first 100 tasks. More will appear after these are handled.
       </p>
     </div>
-    <div v-if="status?.enabled && conflicts.length" class="mt-6 space-y-4">
-      <h3 class="text-sm font-semibold">Conflicting task edits</h3>
-      <p class="text-sm text-slate-500 dark:text-slate-400">
+    <div v-if="status?.enabled && conflicts.length" class="mt-6 space-y-3">
+      <h4 class="text-sm font-semibold text-amber-800 dark:text-amber-300">
+        Conflicting task edits ({{ conflicts.length }})
+      </h4>
+      <p class="max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">
         Choose which app to keep for conflicting fields only. Changes to other fields are preserved.
       </p>
       <article
@@ -353,22 +384,30 @@ onBeforeUnmount(() => {
         :key="conflict.id"
         class="rounded-lg border border-slate-200 p-4 dark:border-slate-800"
       >
-        <h4 class="break-words text-sm font-semibold">{{ conflict.local.title }}</h4>
+        <h5 class="break-words text-sm font-semibold">{{ conflict.local.title }}</h5>
         <dl class="mt-3 grid min-w-0 gap-3 text-sm sm:grid-cols-2">
           <div class="min-w-0">
-            <dt class="font-medium">Tidewell</dt>
+            <dt class="text-xs font-medium text-slate-500 dark:text-slate-400">Tidewell</dt>
             <dd class="mt-1 break-words">{{ conflict.local.title }}</dd>
-            <dd>Deadline date: {{ conflict.local.date ?? 'None' }}</dd>
-            <dd>{{ conflict.local.completed ? 'Completed' : 'Not completed' }}</dd>
+            <dd class="text-slate-600 dark:text-slate-300">
+              Deadline date: {{ conflict.local.date ?? 'None' }}
+            </dd>
+            <dd class="text-slate-600 dark:text-slate-300">
+              {{ conflict.local.completed ? 'Completed' : 'Not completed' }}
+            </dd>
           </div>
           <div class="min-w-0">
-            <dt class="font-medium">Google Tasks</dt>
+            <dt class="text-xs font-medium text-slate-500 dark:text-slate-400">Google Tasks</dt>
             <dd class="mt-1 break-words">{{ conflict.google.title }}</dd>
-            <dd>Deadline date: {{ conflict.google.date ?? 'None' }}</dd>
-            <dd>{{ conflict.google.completed ? 'Completed' : 'Not completed' }}</dd>
+            <dd class="text-slate-600 dark:text-slate-300">
+              Deadline date: {{ conflict.google.date ?? 'None' }}
+            </dd>
+            <dd class="text-slate-600 dark:text-slate-300">
+              {{ conflict.google.completed ? 'Completed' : 'Not completed' }}
+            </dd>
           </div>
         </dl>
-        <div class="mt-4 flex flex-wrap gap-2">
+        <div class="mt-4 flex flex-wrap items-center gap-2">
           <button
             type="button"
             class="secondary-button"
@@ -385,26 +424,17 @@ onBeforeUnmount(() => {
           >
             Keep Google edits
           </button>
+          <span
+            v-if="queuedChoices.has(conflict.id)"
+            class="text-sm text-slate-500 dark:text-slate-400"
+          >
+            Choice queued
+          </span>
         </div>
-        <p
-          v-if="queuedChoices.has(conflict.id)"
-          class="mt-2 text-sm text-slate-500 dark:text-slate-400"
-        >
-          Choice queued
-        </p>
       </article>
       <p v-if="conflicts.length === 100" class="text-sm text-slate-500 dark:text-slate-400">
         Showing the first 100 conflicts. More will appear after these are resolved.
       </p>
     </div>
-    <button
-      ref="refreshButton"
-      type="button"
-      :disabled="busy"
-      class="mt-4 text-sm font-medium underline underline-offset-4 disabled:opacity-50"
-      @click="refresh"
-    >
-      {{ loading ? 'Refreshing Tasks status…' : 'Refresh Tasks status and lists' }}
-    </button>
   </section>
 </template>

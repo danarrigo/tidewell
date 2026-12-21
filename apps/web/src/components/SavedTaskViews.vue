@@ -123,25 +123,35 @@ async function remove(view: SavedTaskView) {
 
 <template>
   <section
-    class="my-6 min-w-0 border-y border-slate-200 py-4 dark:border-slate-800"
+    class="my-8 min-w-0 border-y border-slate-200 py-3 dark:border-slate-800"
     aria-label="Saved task views"
   >
     <details ref="details">
-      <summary ref="summary" class="cursor-pointer text-sm font-medium">Saved views</summary>
-      <p v-if="loading" class="mt-3 text-sm text-slate-400" role="status">Loading saved views…</p>
-      <p v-else-if="loaded && !availableViews.length" class="mt-3 text-sm text-slate-400">
+      <summary
+        ref="summary"
+        class="-mx-1 cursor-pointer rounded-md px-1 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+      >
+        Saved views
+      </summary>
+      <p v-if="loading" class="mt-2 text-sm text-slate-500 dark:text-slate-400" role="status">
+        Loading saved views…
+      </p>
+      <p
+        v-else-if="loaded && !availableViews.length"
+        class="mt-2 text-sm text-slate-500 dark:text-slate-400"
+      >
         No saved views yet.
       </p>
       <ul v-else class="mt-3 max-h-64 space-y-1 overflow-y-auto">
         <li v-for="view in availableViews" :key="view.id" class="flex items-center gap-2">
           <button
             type="button"
-            class="min-w-0 flex-1 rounded px-2 py-2 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-900"
+            class="min-w-0 flex-1 rounded-md px-2 py-2 text-left text-sm hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:opacity-40 dark:hover:bg-slate-900"
             :disabled="busy"
             @click="emit('open', view)"
           >
             <span class="block [overflow-wrap:anywhere]">{{ view.name }}</span>
-            <span class="text-xs text-slate-400">{{
+            <span class="text-xs text-slate-500 dark:text-slate-400">{{
               view.project_id
                 ? (projects.find((project) => project.id === view.project_id)?.name ??
                   'Unavailable project')
@@ -160,7 +170,7 @@ async function remove(view: SavedTaskView) {
         </li>
       </ul>
     </details>
-    <div v-if="error" class="mt-3 text-sm" role="alert">
+    <div v-if="error" class="mt-3 text-sm text-rose-700 dark:text-rose-300" role="alert">
       {{ error }}
       <button
         v-if="!loaded"

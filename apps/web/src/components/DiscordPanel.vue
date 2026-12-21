@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
+import { RefreshCw } from '@lucide/vue'
 import * as api from '../api/client'
 import type { DiscordStatus } from '../api/types'
 import { useWorkspaceStore } from '../stores/workspace'
@@ -230,28 +231,51 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section
-    class="border-b border-slate-200 py-8 dark:border-slate-800"
-    aria-labelledby="discord-title"
-  >
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <h2 id="discord-title" class="text-sm font-semibold">Discord</h2>
-      <button class="secondary-button" type="button" :disabled="loading || busy" @click="refresh">
-        {{ loading ? 'Loading Discord…' : 'Refresh Discord status' }}
+  <section class="py-6" aria-labelledby="discord-title" :aria-busy="loading || busy">
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div class="flex min-w-0 flex-wrap items-center gap-2">
+        <h3 id="discord-title" class="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          Discord
+        </h3>
+        <span
+          v-if="status"
+          class="inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium"
+          :class="
+            status.connection
+              ? 'border-emerald-200 text-emerald-700 dark:border-emerald-900 dark:text-emerald-400'
+              : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-400'
+          "
+          >{{
+            status.connection ? 'Connected' : status.configured ? 'Not connected' : 'Unavailable'
+          }}</span
+        >
+      </div>
+      <button
+        class="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white"
+        type="button"
+        :disabled="loading || busy"
+        @click="refresh"
+      >
+        <RefreshCw :size="14" aria-hidden="true" :class="{ 'animate-spin': loading }" />
+        Refresh<span class="sr-only"> Discord status</span>
       </button>
     </div>
-    <p class="mt-3 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">
-      Capture tasks and check your plan without leaving Discord. Replies are visible only to you,
-      not the channel. No chat history access, AI, or automatic messages.
+    <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">
+      Add tasks and check your plan from Discord. Replies are visible only to you, not the channel.
+      No chat history access, AI, or automatic messages.
     </p>
-    <p v-if="loading && !status" role="status" class="mt-4 text-sm text-slate-500">
+    <p
+      v-if="loading && !status"
+      role="status"
+      class="mt-4 text-sm text-slate-500 dark:text-slate-400"
+    >
       Checking connection…
     </p>
     <template v-else-if="status">
       <p
         v-if="!noticeCurrent && status.configured"
         role="status"
-        class="mt-4 text-sm text-slate-500"
+        class="mt-4 text-sm text-amber-800 dark:text-amber-300"
       >
         The Discord sharing notice changed. Save any drafts, then reload Tidewell to review it.
       </p>
@@ -262,11 +286,19 @@ onBeforeUnmount(() => {
             · {{ status.connection.timezone }}</span
           >
         </p>
-        <p class="mt-3 text-sm leading-6 text-slate-500 dark:text-slate-400">
-          <code>/add title:Finish report due:tomorrow</code> adds a task to Inbox.
-          <code>/today</code> shows your daily agenda. <code>/done</code> lets you choose a task to
-          complete.
-        </p>
+        <dl
+          class="mt-3 grid max-w-2xl gap-x-4 gap-y-1 text-sm leading-6 text-slate-500 sm:grid-cols-[auto_minmax(0,1fr)] dark:text-slate-400"
+        >
+          <dt><code class="text-slate-700 dark:text-slate-300">/add</code></dt>
+          <dd>
+            Add a task to Inbox, for example
+            <code class="break-all">/add title:Finish report due:tomorrow</code>
+          </dd>
+          <dt><code class="text-slate-700 dark:text-slate-300">/today</code></dt>
+          <dd>Show your agenda for today</dd>
+          <dt><code class="text-slate-700 dark:text-slate-300">/done</code></dt>
+          <dd>Choose a task to complete</dd>
+        </dl>
         <form
           v-if="status.configured && noticeCurrent && needsSharingReview"
           class="mt-5 max-w-2xl"
@@ -280,7 +312,7 @@ onBeforeUnmount(() => {
           <label class="mt-4 flex items-start gap-3 text-sm leading-6">
             <input
               v-model="consent"
-              class="mt-1.5 shrink-0"
+              class="mt-1 size-4 shrink-0 accent-slate-900 dark:accent-slate-200"
               type="checkbox"
               :disabled="busy || stale"
             />
@@ -296,7 +328,7 @@ onBeforeUnmount(() => {
               href="https://discord.com/privacy"
               target="_blank"
               rel="noopener noreferrer"
-              >Discord privacy</a
+              >Discord privacy<span class="sr-only"> (opens in a new tab)</span></a
             >
           </p>
           <button
@@ -317,10 +349,10 @@ onBeforeUnmount(() => {
             :href="installUrl"
             target="_blank"
             rel="noopener noreferrer"
-            >Install Discord app</a
+            >Install Discord app<span class="sr-only"> (opens in a new tab)</span></a
           >
           <button
-            class="secondary-button"
+            class="secondary-button text-rose-700 dark:text-rose-400"
             type="button"
             :disabled="busy || stale || loading"
             @click="disconnect"
@@ -350,7 +382,7 @@ onBeforeUnmount(() => {
         <label class="mt-5 flex items-start gap-3 text-sm leading-6">
           <input
             v-model="consent"
-            class="mt-1.5 shrink-0"
+            class="mt-1 size-4 shrink-0 accent-slate-900 dark:accent-slate-200"
             type="checkbox"
             :disabled="busy || stale"
           />
@@ -374,7 +406,7 @@ onBeforeUnmount(() => {
             href="https://discord.com/privacy"
             target="_blank"
             rel="noopener noreferrer"
-            >Discord privacy</a
+            >Discord privacy<span class="sr-only"> (opens in a new tab)</span></a
           >
         </div>
       </form>
