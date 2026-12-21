@@ -261,12 +261,12 @@ onBeforeUnmount(() => {
 
     <div class="min-w-0 flex-1">
       <header
-        class="sticky top-0 z-20 flex h-14 items-center border-b border-slate-200 bg-white px-3 dark:border-slate-800 dark:bg-slate-950 sm:px-5 lg:px-8"
+        class="app-header sticky top-0 z-20 flex h-14 items-center border-b border-slate-200 bg-white px-2 dark:border-slate-800 dark:bg-slate-950 sm:px-5 lg:px-8"
       >
         <button
           v-if="sidebarVisible"
           ref="navigationToggle"
-          class="icon-button mr-3 lg:hidden"
+          class="icon-button mr-2 sm:mr-3 lg:hidden"
           type="button"
           aria-label="Open navigation"
           aria-controls="primary-navigation"
@@ -276,7 +276,7 @@ onBeforeUnmount(() => {
           <Menu :size="19" />
         </button>
         <RouterLink
-          class="w-[120px] shrink-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+          class="w-24 shrink-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 sm:w-[120px]"
           :class="{ 'lg:hidden': sidebarVisible }"
           to="/"
         >
@@ -287,7 +287,7 @@ onBeforeUnmount(() => {
           :class="sidebarVisible ? 'hidden lg:inline' : 'ml-4 hidden xl:inline'"
           >{{ pageTitle }}</span
         >
-        <div class="ml-auto flex items-center gap-1 sm:gap-2">
+        <div class="ml-auto flex items-center sm:gap-2">
           <GlobalSearch ref="globalSearch" />
           <CreateTaskDialog
             ref="createTaskDialog"
@@ -304,7 +304,7 @@ onBeforeUnmount(() => {
             <SettingsIcon :size="17" />
           </button>
           <button
-            class="icon-button hidden sm:inline-grid"
+            class="shortcuts-button icon-button hidden sm:inline-grid"
             type="button"
             aria-label="Show keyboard shortcuts"
             title="Keyboard shortcuts (?)"

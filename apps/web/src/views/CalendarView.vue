@@ -1917,11 +1917,13 @@ function monthDays(cursor: Date) {
                 draggable="true"
                 @dragstart="$event.dataTransfer?.setData('text/tidewell-event', event.id)"
               >
+                <!-- All-day chips show a tint instead of a time; keep that cue as text. -->
                 <span
                   v-if="!event.all_day"
                   class="tabular-nums text-slate-500 dark:text-slate-400"
                   >{{ eventTime(event) }}</span
                 >
+                <span v-else class="sr-only">All day</span>
                 {{ event.title }}
               </span>
               <span
