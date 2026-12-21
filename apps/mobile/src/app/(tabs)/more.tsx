@@ -38,13 +38,20 @@ export default function MoreScreen() {
           icon="inbox"
           title="Inbox"
           meta={
-            inbox
-              ? `${inbox} open ${inbox === 1 ? 'task' : 'tasks'} without a project`
-              : 'Nothing waiting'
+            !tasks.data
+              ? 'Tasks without a project'
+              : inbox
+                ? `${inbox} open ${inbox === 1 ? 'task' : 'tasks'} without a project`
+                : 'Nothing waiting'
           }
           onPress={() => router.push('/inbox')}
         />
-        <ListRow icon="search" title="Search" onPress={() => router.push('/search')} />
+        <ListRow
+          icon="search"
+          title="Search"
+          meta="Tasks, projects, notes and events"
+          onPress={() => router.push('/search')}
+        />
 
         <SectionLabel>On tidewell.example</SectionLabel>
         <ListRow

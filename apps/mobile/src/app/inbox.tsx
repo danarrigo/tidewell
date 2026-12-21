@@ -1,8 +1,8 @@
 import { Stack } from 'expo-router'
-import { FlatList, StyleSheet, View } from 'react-native'
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native'
 
 import { CaptureButton } from '@/components/CaptureButton'
-import { EmptyState, Loading } from '@/components/States'
+import { EmptyState, Failure, Loading } from '@/components/States'
 import { TaskRow } from '@/components/TaskRow'
 import { useColors } from '@/theme'
 import { useTasks, useToggleTask } from '@/today/data'
@@ -22,8 +22,17 @@ export default function InboxScreen() {
         data={inbox}
         keyExtractor={(task) => task.id}
         contentContainerStyle={{ paddingBottom: 96 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={tasks.isRefetching}
+            onRefresh={() => void tasks.refetch()}
+            colors={[colors.primary]}
+          />
+        }
         ListEmptyComponent={
-          tasks.isPending ? (
+          tasks.error && !tasks.data ? (
+            <Failure error={tasks.error} onRetry={() => void tasks.refetch()} />
+          ) : tasks.isPending ? (
             <Loading />
           ) : (
             <EmptyState title="Inbox zero" body="Captured tasks without a project land here." />

@@ -31,7 +31,12 @@ export default function EventScreen() {
     <View style={[styles.screen, { backgroundColor: colors.surface }]}>
       <Stack.Screen options={{ title: '' }} />
       <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
-        <Text style={[type.title, styles.title, { color: colors.onSurface }]}>{event.title}</Text>
+        <Text
+          accessibilityRole="header"
+          style={[type.title, styles.title, { color: colors.onSurface }]}
+        >
+          {event.title}
+        </Text>
         <ListRow
           icon="schedule"
           title={event.all_day ? day : `${formatTime(start)} – ${formatTime(end)}`}
@@ -42,10 +47,14 @@ export default function EventScreen() {
           <ListRow icon="repeat" title={`Repeats ${event.recurrence}`} />
         ) : null}
         {event.attendees.length ? (
-          <ListRow icon="group" title={event.attendees.join(', ')} />
+          <ListRow
+            icon="group"
+            title={event.attendees.join(', ')}
+            meta={`${event.attendees.length} ${event.attendees.length === 1 ? 'guest' : 'guests'}`}
+          />
         ) : null}
         {event.description ? (
-          <Text style={[type.body, styles.description, { color: colors.onSurface }]}>
+          <Text selectable style={[type.body, styles.description, { color: colors.onSurface }]}>
             {event.description}
           </Text>
         ) : null}
