@@ -82,6 +82,7 @@ let calendarMounted = false
 let liveRefreshRequest: AbortController | null = null
 let rangeRequest: AbortController | null = null
 const calendarRoot = ref<HTMLElement | null>(null)
+const timelineScroller = ref<HTMLElement | null>(null)
 const calendarDragging = ref(false)
 const calendarRefreshError = ref('')
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -326,6 +327,26 @@ watch(
     })
   },
   { immediate: true },
+)
+
+// Open the day timeline near the hours that matter instead of at midnight.
+watch(
+  [viewMode, selectedDate],
+  () => {
+    if (viewMode.value !== 'day') return
+    const scroller = timelineScroller.value
+    if (!scroller) return
+    let hour = 8
+    if (sameDay(selectedDate.value, today.value)) {
+      const now = new Date()
+      hour = now.getHours() + now.getMinutes() / 60 - 1
+    } else if (timelineItems.value.length) {
+      const first = new Date(timelineItems.value[0]!.startsAt)
+      hour = sameDay(first, selectedDate.value) ? first.getHours() + first.getMinutes() / 60 : 0
+    }
+    scroller.scrollTop = Math.max(0, hour - 0.5) * timelineHourHeight
+  },
+  { flush: 'post' },
 )
 
 watch(
@@ -679,11 +700,70 @@ function navigationLabel(direction: 'Previous' | 'Next') {
   return `${direction} ${viewMode.value === 'agenda' ? 'period' : viewMode.value}`
 }
 
+function shortDateLabel(date: Date, withYear = false) {
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    ...(withYear ? { year: 'numeric' } : {}),
+  }).format(date)
+}
+
+function dateSpanLabel(first: Date, last: Date) {
+  const sameYear = first.getFullYear() === last.getFullYear()
+  return `${shortDateLabel(first, !sameYear)} – ${shortDateLabel(last, true)}`
+}
+
+// Visible context for Previous/Next: which period the toolbar is showing.
+const periodLabel = computed(() => {
+  if (viewMode.value === 'month') return monthLabel.value
+  if (viewMode.value === 'week') return dateSpanLabel(weekDays.value[0]!, weekDays.value[6]!)
+  if (viewMode.value === 'agenda')
+    return dateSpanLabel(agendaDateCandidates.value[0]!, agendaDateCandidates.value.at(-1)!)
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'full' }).format(selectedDate.value)
+})
+
+const weekIsEmpty = computed(() =>
+  weekDays.value.every((date) => !eventsForDate(date).length && !tasksForDate(date).length),
+)
+
+function countLabel(count: number, singular: string) {
+  return `${count} ${singular}${count === 1 ? '' : 's'}`
+}
+
+const clockFormatter = new Intl.DateTimeFormat(undefined, {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
 function eventTime(event: CalendarEvent) {
   if (event.all_day) return 'All day'
-  return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(
-    new Date(event.starts_at),
-  )
+  return clockFormatter.format(new Date(event.starts_at))
+}
+
+// Reserved work blocks and deadlines must never read the same way.
+function taskIsScheduledOn(task: Task, date: Date) {
+  if (!task.scheduled_start) return false
+  const day = startOfDay(date).getTime()
+  const start = startOfDay(new Date(task.scheduled_start)).getTime()
+  const end = task.scheduled_end ? startOfDay(new Date(task.scheduled_end)).getTime() : start
+  return day >= start && day <= end
+}
+
+function taskTimeLabel(task: Task, date: Date) {
+  if (taskIsScheduledOn(task, date)) {
+    if (!task.scheduled_end || !sameDay(new Date(task.scheduled_start!), date)) return 'Work block'
+    return `${clockFormatter.format(new Date(task.scheduled_start!))}–${clockFormatter.format(new Date(task.scheduled_end))}`
+  }
+  return task.due_at ? `Due ${clockFormatter.format(new Date(task.due_at))}` : 'Due'
+}
+
+function monthCellItemCount(date: Date) {
+  return eventsForDate(date).length + tasksForDate(date).length
+}
+
+function monthCellOverflow(date: Date) {
+  return Math.max(0, monthCellItemCount(date) - 2)
 }
 
 function eventTimelineRange(event: CalendarEvent, date: Date) {
@@ -769,14 +849,16 @@ function timelineItemStyle(item: TimelineItemLayout) {
     height: `${height}px`,
     left: `calc(${item.column * columnWidth}% + ${item.column * 2}px)`,
     width: `calc(${columnWidth}% - 4px)`,
-    borderColor: item.color,
-    backgroundColor: colorTint(item.color),
+    // Scheduled task blocks use their own neutral dashed style from the template.
+    ...(item.kind === 'event'
+      ? { borderColor: item.color, backgroundColor: colorTint(item.color) }
+      : { borderLeftStyle: 'solid' as const }),
   }
 }
 
 function colorTint(color: string) {
   const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color)
-  if (!match) return 'rgb(248 250 252)'
+  if (!match) return 'rgb(100 116 139 / 0.12)'
   return `rgb(${Number.parseInt(match[1]!, 16)} ${Number.parseInt(match[2]!, 16)} ${Number.parseInt(match[3]!, 16)} / 0.12)`
 }
 
@@ -1174,31 +1256,15 @@ function monthDays(cursor: Date) {
     >
       {{ calendarRefreshError }}
     </p>
-    <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-      <div>
-        <h1 class="page-title !mt-0">Calendar</h1>
-        <p class="page-description">Events, scheduled work, and deadlines in one place.</p>
-        <SchedulingHelp />
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <div
-          class="flex rounded-md border border-slate-200 p-0.5 dark:border-slate-800"
-          aria-label="Calendar view"
-        >
-          <button
-            v-for="mode in ['day', 'week', 'month', 'agenda'] as const"
-            :key="mode"
-            class="rounded px-2.5 py-1.5 text-xs capitalize text-slate-500 transition"
-            :class="{
-              'bg-slate-100 text-slate-950 dark:bg-slate-800 dark:text-white': viewMode === mode,
-            }"
-            type="button"
-            :aria-pressed="viewMode === mode"
-            @click="setView(mode)"
-          >
-            {{ mode }}
-          </button>
-        </div>
+    <div>
+      <h1 class="page-title !mt-0">Calendar</h1>
+      <p class="page-description">Events, scheduled work, and deadlines in one place.</p>
+      <SchedulingHelp />
+    </div>
+    <div
+      class="mt-6 flex flex-col gap-3 border-b border-slate-200 pb-4 dark:border-slate-800 md:flex-row md:items-center md:justify-between"
+    >
+      <div class="flex min-w-0 items-center gap-1.5">
         <button class="secondary-button" type="button" @click="goToToday">Today</button>
         <button
           class="icon-button"
@@ -1216,19 +1282,51 @@ function monthDays(cursor: Date) {
         >
           <ChevronRight :size="18" />
         </button>
+        <p
+          class="ml-1.5 min-w-0 truncate text-base font-semibold tracking-tight text-slate-950 dark:text-white"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          {{ periodLabel }}
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <div
+          class="flex rounded-lg border border-slate-200 p-0.5 dark:border-slate-800"
+          role="group"
+          aria-label="Calendar view"
+        >
+          <button
+            v-for="mode in ['day', 'week', 'month', 'agenda'] as const"
+            :key="mode"
+            class="min-h-9 rounded-md px-2.5 text-xs font-medium capitalize text-slate-600 transition hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 dark:text-slate-400 dark:hover:text-white [@media(pointer:coarse)]:min-h-10"
+            :class="{
+              'bg-slate-100 !text-slate-950 dark:bg-slate-800 dark:!text-white': viewMode === mode,
+            }"
+            type="button"
+            :aria-pressed="viewMode === mode"
+            @click="setView(mode)"
+          >
+            {{ mode }}
+          </button>
+        </div>
         <button
-          class="secondary-button"
+          class="secondary-button !px-3"
           type="button"
           aria-label="Calendars"
+          title="Calendars"
+          aria-controls="calendar-manager"
+          :aria-expanded="calendarManagerOpen"
           @click="calendarManagerOpen = !calendarManagerOpen"
         >
-          <CalendarCog :size="16" /> <span class="hidden 2xl:inline">Calendars</span>
+          <CalendarCog :size="16" aria-hidden="true" />
+          <span class="hidden xl:inline">Calendars</span>
         </button>
         <button class="secondary-button" type="button" @click="openTaskForm()">
-          <Plus :size="16" /> New task
+          <Plus :size="16" aria-hidden="true" /> New task
         </button>
         <button ref="newEventButton" class="primary-button" type="button" @click="openEventForm()">
-          <Plus :size="16" /> New event
+          <Plus :size="16" aria-hidden="true" /> New event
         </button>
       </div>
     </div>
@@ -1242,20 +1340,20 @@ function monthDays(cursor: Date) {
       @keydown.esc="taskFormOpen = false"
     >
       <button
-        class="absolute inset-0 bg-slate-950/30"
+        class="absolute inset-0 bg-slate-950/30 dark:bg-slate-950/70"
         type="button"
         aria-label="Close task form"
         @click="taskFormOpen = false"
       />
       <form
-        class="relative z-10 my-auto w-full max-w-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-950"
+        class="relative z-10 my-auto w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-800 dark:bg-slate-950 sm:p-6"
         aria-label="New scheduled task"
         @submit.prevent="saveCalendarTask"
       >
         <div class="flex items-start justify-between gap-4">
           <div>
-            <h2 class="text-lg font-semibold">New scheduled task</h2>
-            <p class="mt-1 text-sm text-slate-500">
+            <h2 class="text-lg font-semibold tracking-tight">New scheduled task</h2>
+            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
               Title and work time are required here to reserve a calendar block. This does not set a
               deadline.
             </p>
@@ -1266,7 +1364,7 @@ function monthDays(cursor: Date) {
             aria-label="Close"
             @click="taskFormOpen = false"
           >
-            <X :size="18" />
+            <X :size="18" aria-hidden="true" />
           </button>
         </div>
         <div class="mt-6 grid gap-4 sm:grid-cols-2">
@@ -1371,17 +1469,19 @@ function monthDays(cursor: Date) {
 
     <section
       v-if="calendarManagerOpen"
-      class="mt-8 border-y border-slate-200 py-5 dark:border-slate-800"
+      id="calendar-manager"
+      class="border-b border-slate-200 py-5 dark:border-slate-800"
+      aria-labelledby="calendar-manager-heading"
     >
       <div class="flex items-center justify-between">
-        <h2 class="text-sm font-semibold">Calendars</h2>
+        <h2 id="calendar-manager-heading" class="text-sm font-semibold">Calendars</h2>
         <button
           class="icon-button"
           type="button"
           aria-label="Close calendar management"
           @click="calendarManagerOpen = false"
         >
-          <X :size="16" />
+          <X :size="16" aria-hidden="true" />
         </button>
       </div>
       <form
@@ -1397,7 +1497,7 @@ function monthDays(cursor: Date) {
           ><span class="field-label">Color</span
           ><input
             v-model="newCalendarColor"
-            class="h-10 w-14 cursor-pointer bg-transparent"
+            class="mt-2 block h-11 w-14 cursor-pointer rounded-md border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-950"
             type="color"
         /></label>
         <button class="primary-button" type="submit">Add calendar</button>
@@ -1408,7 +1508,11 @@ function monthDays(cursor: Date) {
           :key="calendar.id"
           class="flex items-center gap-3 py-3"
         >
-          <span class="size-3 rounded-full" :style="{ backgroundColor: calendar.color }" />
+          <span
+            class="size-3 shrink-0 rounded-full"
+            aria-hidden="true"
+            :style="{ backgroundColor: calendar.color }"
+          />
           <form
             v-if="editingCalendarId === calendar.id"
             class="flex min-w-0 flex-1 items-center gap-2"
@@ -1418,19 +1522,19 @@ function monthDays(cursor: Date) {
             <input
               v-model="editingCalendarName"
               aria-label="Name"
-              class="field-input !h-8 min-w-0"
+              class="field-input !mt-0 !h-9 min-w-0"
               required
               maxlength="120"
             />
             <input
               v-model="editingCalendarColor"
-              class="size-8 shrink-0 cursor-pointer bg-transparent"
+              class="size-9 shrink-0 cursor-pointer rounded-md border border-slate-200 bg-white p-0.5 dark:border-slate-800 dark:bg-slate-950"
               type="color"
               aria-label="Calendar color"
             />
-            <button class="primary-button !h-8 !px-3 !text-xs" type="submit">Save</button>
+            <button class="primary-button !min-h-9 !px-3 !text-xs" type="submit">Save</button>
             <button
-              class="secondary-button !h-8 !px-3 !text-xs"
+              class="secondary-button !min-h-9 !px-3 !text-xs"
               type="button"
               @click="editingCalendarId = null"
             >
@@ -1445,19 +1549,21 @@ function monthDays(cursor: Date) {
             :aria-label="`Edit ${calendar.name} calendar`"
             @click="startCalendarEdit(calendar)"
           >
-            <Pencil :size="14" />
+            <Pencil :size="14" aria-hidden="true" />
           </button>
           <button
             v-if="calendar.source === 'google' && editingCalendarId !== calendar.id"
-            class="text-xs text-slate-500 hover:text-slate-950 dark:hover:text-white"
+            class="subtle-control"
             type="button"
+            :aria-label="`Show ${calendar.name} calendar`"
+            :aria-pressed="calendar.selected"
             @click="toggleCalendar(calendar)"
           >
             {{ calendar.selected ? 'Visible' : 'Hidden' }}
           </button>
           <span
             v-if="calendar.is_default && editingCalendarId !== calendar.id"
-            class="text-[10px] uppercase tracking-wide text-slate-400"
+            class="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400"
             >Default</span
           >
           <button
@@ -1471,7 +1577,7 @@ function monthDays(cursor: Date) {
             :aria-label="`Delete ${calendar.name} calendar`"
             @click="store.removeCalendar(calendar)"
           >
-            <Trash2 :size="14" />
+            <Trash2 :size="14" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -1487,25 +1593,27 @@ function monthDays(cursor: Date) {
       @keydown.esc="closeEventForm"
     >
       <button
-        class="absolute inset-0 bg-slate-950/30"
+        class="absolute inset-0 bg-slate-950/30 dark:bg-slate-950/70"
         type="button"
         aria-label="Close event form"
         @click="closeEventForm"
       />
       <form
-        class="relative z-10 my-auto grid w-full min-w-0 max-w-4xl grid-cols-1 gap-4 border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-950 sm:grid-cols-2 lg:grid-cols-6"
+        class="relative z-10 my-auto grid w-full min-w-0 max-w-4xl grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-800 dark:bg-slate-950 sm:grid-cols-2 sm:p-6 lg:grid-cols-6"
         :aria-label="editingEvent ? 'Edit event' : 'New event'"
         @submit.prevent="saveEvent"
       >
         <div class="flex items-start justify-between gap-4 sm:col-span-2 lg:col-span-6">
           <div>
-            <h2 class="text-lg font-semibold">{{ editingEvent ? 'Edit event' : 'New event' }}</h2>
-            <p class="mt-1 text-sm text-slate-500">
+            <h2 class="text-lg font-semibold tracking-tight">
+              {{ editingEvent ? 'Edit event' : 'New event' }}
+            </h2>
+            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
               Title, calendar and dates are required. Everything in Details is optional.
             </p>
           </div>
           <button class="icon-button" type="button" aria-label="Close" @click="closeEventForm">
-            <X :size="18" />
+            <X :size="18" aria-hidden="true" />
           </button>
         </div>
         <label class="sm:col-span-2 lg:col-span-4">
@@ -1535,10 +1643,15 @@ function monthDays(cursor: Date) {
           </select>
         </label>
         <fieldset class="grid min-w-0 grid-cols-1 gap-4 sm:col-span-2 sm:grid-cols-2 lg:col-span-6">
-          <legend class="mb-2 text-sm font-medium">When</legend>
-          <label class="flex items-center gap-2 text-sm sm:col-span-2">
-            <input v-model="eventAllDay" type="checkbox" @change="changeEventTiming" /> All day (no
-            time)
+          <legend class="mb-2 text-sm font-medium text-slate-700 dark:text-slate-200">When</legend>
+          <label class="flex min-h-10 items-center gap-2 text-sm sm:col-span-2">
+            <input
+              v-model="eventAllDay"
+              class="size-4 accent-slate-950 dark:accent-white"
+              type="checkbox"
+              @change="changeEventTiming"
+            />
+            All day (no time)
           </label>
           <template v-if="eventAllDay && !legacyAllDay">
             <label>
@@ -1709,63 +1822,82 @@ function monthDays(cursor: Date) {
       </form>
     </div>
 
-    <div v-if="viewMode === 'month'" class="mt-10 grid gap-12 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div v-if="viewMode === 'month'" class="mt-6 grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <section class="min-w-0" :aria-label="monthLabel">
-        <h2 class="mb-4 text-sm font-semibold">{{ monthLabel }}</h2>
+        <h2 class="sr-only">{{ monthLabel }}</h2>
         <div class="grid grid-cols-7 border-l border-t border-slate-200 dark:border-slate-800">
           <div
             v-for="weekday in weekdays"
             :key="weekday"
-            class="border-b border-r border-slate-200 px-1 py-2 text-center text-[10px] font-medium uppercase tracking-wider text-slate-400 dark:border-slate-800"
+            class="border-b border-r border-slate-200 px-1 py-2 text-center text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:text-slate-400"
+            aria-hidden="true"
           >
             {{ weekday }}
           </div>
           <button
             v-for="date in calendarDays"
             :key="dateKey(date)"
-            class="min-h-20 overflow-hidden border-b border-r border-slate-200 p-1.5 text-left align-top transition hover:bg-slate-50 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-400 dark:border-slate-800 dark:hover:bg-slate-900 sm:min-h-28 sm:p-2"
-            :class="{
-              'bg-slate-50 dark:bg-slate-900': sameDay(date, selectedDate),
-              'text-slate-300 dark:text-slate-700': date.getMonth() !== monthCursor.getMonth(),
-            }"
+            class="min-h-20 min-w-0 overflow-hidden border-b border-r border-slate-200 p-1.5 text-left align-top transition focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-400 dark:border-slate-800 sm:min-h-28 sm:p-2"
+            :class="
+              sameDay(date, selectedDate)
+                ? 'bg-slate-100 dark:bg-slate-800/70'
+                : date.getMonth() !== monthCursor.getMonth()
+                  ? 'bg-slate-50/70 text-slate-500 hover:bg-slate-100/70 dark:bg-slate-900/40 dark:text-slate-400 dark:hover:bg-slate-900'
+                  : 'hover:bg-slate-50 dark:hover:bg-slate-900/60'
+            "
             type="button"
             :aria-label="accessibleDateLabel(date)"
             :aria-pressed="sameDay(date, selectedDate)"
+            :aria-current="sameDay(date, today) ? 'date' : undefined"
             @click="selectDate(date)"
             @dragover.prevent
             @drop.stop="dropEvent(date, $event)"
           >
             <span
               class="grid size-6 place-items-center rounded-full text-xs tabular-nums"
-              :class="{
-                'bg-slate-950 text-white dark:bg-white dark:text-slate-950': sameDay(date, today),
-              }"
+              :class="
+                sameDay(date, today)
+                  ? 'bg-slate-950 font-semibold text-white dark:bg-white dark:text-slate-950'
+                  : sameDay(date, selectedDate)
+                    ? 'font-semibold'
+                    : 'font-medium'
+              "
             >
               {{ date.getDate() }}
             </span>
-            <span class="mt-1 flex gap-1 sm:hidden">
+            <span class="mt-1 flex flex-wrap gap-1 sm:hidden" aria-hidden="true">
               <span
                 v-for="event in eventsForDate(date).slice(0, 2)"
                 :key="event.id"
-                class="size-1 rounded-full"
-                :style="{ backgroundColor: calendarFor(event)?.color }"
+                class="size-1.5 rounded-full"
+                :style="{ backgroundColor: calendarFor(event)?.color ?? '#64748b' }"
               />
               <span
                 v-for="task in tasksForDate(date).slice(0, 2)"
                 :key="task.id"
-                class="size-1 rounded-full bg-slate-500"
+                class="size-1.5 rounded-full border border-slate-500 dark:border-slate-400"
               />
             </span>
             <span class="mt-1 hidden space-y-0.5 sm:block">
               <span
                 v-for="event in eventsForDate(date).slice(0, 2)"
                 :key="event.id"
-                class="block cursor-grab truncate rounded px-1 text-[10px] leading-4 text-slate-700 dark:text-slate-200"
-                :style="{ borderLeft: `2px solid ${calendarFor(event)?.color ?? '#64748b'}` }"
+                class="block cursor-grab truncate rounded-sm py-px pl-1.5 pr-1 text-[11px] leading-4 text-slate-800 dark:text-slate-100"
+                :style="{
+                  borderLeft: `2px solid ${calendarFor(event)?.color ?? '#64748b'}`,
+                  backgroundColor: event.all_day
+                    ? colorTint(calendarFor(event)?.color ?? '#64748b')
+                    : undefined,
+                }"
                 draggable="true"
                 @dragstart="$event.dataTransfer?.setData('text/tidewell-event', event.id)"
               >
-                {{ eventTime(event) }} {{ event.title }}
+                <span
+                  v-if="!event.all_day"
+                  class="tabular-nums text-slate-500 dark:text-slate-400"
+                  >{{ eventTime(event) }}</span
+                >
+                {{ event.title }}
               </span>
               <span
                 v-for="task in tasksForDate(date).slice(
@@ -1773,21 +1905,53 @@ function monthDays(cursor: Date) {
                   Math.max(0, 2 - eventsForDate(date).length),
                 )"
                 :key="task.id"
-                class="block truncate px-1 text-[10px] leading-4 text-slate-500 dark:text-slate-400"
-                :class="{ 'line-through opacity-50': task.status === 'completed' }"
+                class="flex min-w-0 items-center gap-1 py-px pr-1 text-[11px] leading-4 text-slate-600 dark:text-slate-300"
+                :class="[
+                  taskIsScheduledOn(task, date)
+                    ? 'border-l-2 border-dashed border-slate-400 pl-1.5 dark:border-slate-500'
+                    : 'pl-1',
+                  { 'line-through opacity-60': task.status === 'completed' },
+                ]"
               >
-                {{ task.title }}
+                <span
+                  v-if="!taskIsScheduledOn(task, date)"
+                  class="size-2 shrink-0 rounded-[2px] border border-current"
+                  aria-hidden="true"
+                />
+                <span class="truncate">{{ task.title }}</span>
+              </span>
+              <span
+                v-if="monthCellOverflow(date)"
+                class="block px-1 text-[11px] font-medium leading-4 text-slate-500 dark:text-slate-400"
+              >
+                +{{ monthCellOverflow(date) }} more
               </span>
             </span>
           </button>
         </div>
+        <p
+          class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400"
+          aria-hidden="true"
+        >
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-3 w-0.5 bg-slate-500" /> Event
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-3 border-l-2 border-dashed border-slate-400 dark:border-slate-500" />
+            Scheduled work
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="size-2 rounded-[2px] border border-current" /> Deadline
+          </span>
+        </p>
       </section>
 
-      <section class="min-w-0">
+      <section class="min-w-0" :aria-label="`Selected day, ${selectedLabel}`">
         <div class="border-b border-slate-200 pb-3 dark:border-slate-800">
           <h2 class="text-sm font-semibold">{{ selectedLabel }}</h2>
-          <p class="mt-1 text-xs text-slate-400">
-            {{ selectedEvents.length }} events · {{ selectedTasks.length }} tasks
+          <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            {{ countLabel(selectedEvents.length, 'event') }} ·
+            {{ countLabel(selectedTasks.length, 'task') }}
           </p>
         </div>
         <div class="divide-y divide-slate-100 dark:divide-slate-900">
@@ -1797,12 +1961,13 @@ function monthDays(cursor: Date) {
             class="group flex items-start gap-3 py-3"
           >
             <span
-              class="mt-1 size-2 rounded-full"
-              :style="{ backgroundColor: calendarFor(event)?.color }"
+              class="mt-1.5 size-2 shrink-0 rounded-full"
+              aria-hidden="true"
+              :style="{ backgroundColor: calendarFor(event)?.color ?? '#64748b' }"
             />
             <div class="min-w-0 flex-1">
               <p class="truncate text-sm font-medium">{{ event.title }}</p>
-              <p class="mt-0.5 text-xs text-slate-400">
+              <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                 {{ eventTime(event) }}<span v-if="event.location"> · {{ event.location }}</span>
               </p>
             </div>
@@ -1812,7 +1977,7 @@ function monthDays(cursor: Date) {
               :aria-label="`Edit ${event.title}`"
               @click="openEventEditor(event)"
             >
-              <Pencil :size="14" />
+              <Pencil :size="14" aria-hidden="true" />
             </button>
             <button
               class="icon-button !size-7 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
@@ -1820,7 +1985,7 @@ function monthDays(cursor: Date) {
               :aria-label="`Delete ${event.title}`"
               @click="store.removeEvent(event)"
             >
-              <Trash2 :size="14" />
+              <Trash2 :size="14" aria-hidden="true" />
             </button>
           </article>
         </div>
@@ -1828,60 +1993,111 @@ function monthDays(cursor: Date) {
           <TaskList
             :tasks="selectedTasks"
             :projects="store.projects"
-            empty-message="Nothing scheduled."
+            :empty-message="selectedEvents.length ? '' : 'Nothing scheduled.'"
           />
         </div>
       </section>
     </div>
 
-    <section
-      v-else-if="viewMode === 'week'"
-      class="mt-10 grid gap-px bg-slate-200 dark:bg-slate-800 md:grid-cols-7"
-    >
+    <section v-else-if="viewMode === 'week'" class="mt-6" :aria-label="`Week of ${periodLabel}`">
       <div
-        v-for="date in weekDays"
-        :key="dateKey(date)"
-        class="min-h-48 min-w-0 bg-white p-3 dark:bg-slate-950"
-        @dragover.prevent
-        @drop="dropEvent(date, $event)"
+        class="grid gap-px overflow-hidden border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800 md:grid-cols-7"
       >
-        <button class="text-left" type="button" @click="selectDate(date)">
-          <span class="block text-[10px] uppercase text-slate-400">{{
-            weekdays[(date.getDay() + 6) % 7]
-          }}</span>
-          <span class="mt-1 block text-sm font-semibold">{{ date.getDate() }}</span>
-        </button>
-        <div class="mt-4 space-y-2">
+        <div
+          v-for="date in weekDays"
+          :key="dateKey(date)"
+          class="grid min-w-0 grid-cols-[3.5rem_minmax(0,1fr)] gap-3 p-3 md:block md:min-h-48"
+          :class="
+            sameDay(date, selectedDate)
+              ? 'bg-slate-50 dark:bg-slate-900'
+              : 'bg-white dark:bg-slate-950'
+          "
+          @dragover.prevent
+          @drop="dropEvent(date, $event)"
+        >
           <button
-            v-for="event in eventsForDate(date)"
-            :key="event.id"
-            class="block w-full min-w-0 cursor-grab border-l-2 px-2 py-1 text-left text-xs"
-            :style="{ borderColor: calendarFor(event)?.color }"
+            class="block self-start rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
             type="button"
-            draggable="true"
-            @dragstart="$event.dataTransfer?.setData('text/tidewell-event', event.id)"
-            @click="openEventEditor(event)"
+            :aria-pressed="sameDay(date, selectedDate)"
+            :aria-current="sameDay(date, today) ? 'date' : undefined"
+            @click="selectDate(date)"
           >
-            <span class="block truncate text-[10px] text-slate-400">{{ eventTime(event) }}</span>
-            <span class="block truncate text-xs">{{ event.title }}</span>
+            <span
+              class="block text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400"
+              >{{ weekdays[(date.getDay() + 6) % 7] }}</span
+            >
+            <span
+              class="mt-1 grid size-7 place-items-center rounded-full text-sm font-semibold tabular-nums"
+              :class="{
+                'bg-slate-950 text-white dark:bg-white dark:text-slate-950': sameDay(date, today),
+              }"
+              >{{ date.getDate() }}</span
+            >
           </button>
-          <p
-            v-for="task in tasksForDate(date)"
-            :key="task.id"
-            class="truncate px-2 text-xs text-slate-500"
-          >
-            {{ task.title }}
-          </p>
+          <div class="min-w-0 space-y-1.5 md:mt-3">
+            <button
+              v-for="event in eventsForDate(date)"
+              :key="event.id"
+              class="block w-full min-w-0 cursor-grab rounded-sm border-l-2 px-2 py-1 text-left text-xs transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 dark:hover:brightness-110"
+              :style="{
+                borderColor: calendarFor(event)?.color ?? '#64748b',
+                backgroundColor: colorTint(calendarFor(event)?.color ?? '#64748b'),
+              }"
+              type="button"
+              draggable="true"
+              @dragstart="$event.dataTransfer?.setData('text/tidewell-event', event.id)"
+              @click="openEventEditor(event)"
+            >
+              <span
+                class="block truncate text-[11px] tabular-nums text-slate-600 dark:text-slate-300"
+                >{{ eventTime(event) }}</span
+              >
+              <span class="block truncate text-xs font-medium">{{ event.title }}</span>
+            </button>
+            <div
+              v-for="task in tasksForDate(date)"
+              :key="task.id"
+              class="min-w-0 px-2 py-1 text-xs"
+              :class="[
+                taskIsScheduledOn(task, date)
+                  ? 'border-l-2 border-dashed border-slate-400 dark:border-slate-500'
+                  : '',
+                { 'opacity-60': task.status === 'completed' },
+              ]"
+            >
+              <span
+                class="flex items-center gap-1 text-[11px] tabular-nums text-slate-500 dark:text-slate-400"
+              >
+                <span
+                  v-if="!taskIsScheduledOn(task, date)"
+                  class="size-2 shrink-0 rounded-[2px] border border-current"
+                  aria-hidden="true"
+                />
+                {{ taskTimeLabel(task, date) }}
+              </span>
+              <p
+                class="truncate text-slate-700 dark:text-slate-300"
+                :class="{ 'line-through': task.status === 'completed' }"
+              >
+                {{ task.title }}
+              </p>
+            </div>
+          </div>
         </div>
       </div>
+      <p v-if="weekIsEmpty" class="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+        Nothing scheduled this week.
+      </p>
     </section>
 
-    <section v-else-if="viewMode === 'day'" class="mt-8 min-w-0">
+    <section v-else-if="viewMode === 'day'" class="mt-6 min-w-0">
       <div
         class="grid grid-cols-[4rem_1fr] items-center border border-slate-200 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-900/30"
       >
         <div class="border-r border-slate-200 py-3 text-center dark:border-slate-800">
-          <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+          <span
+            class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+          >
             {{ selectedWeekday }}
           </span>
           <span class="mt-0.5 block text-xl font-semibold tabular-nums">
@@ -1893,12 +2109,13 @@ function monthDays(cursor: Date) {
         >
           <div class="min-w-0">
             <h2 class="text-sm font-semibold">{{ selectedLabel }}</h2>
-            <p class="mt-0.5 text-[11px] text-slate-400">
-              Click to create · drag to move or delete · drag either edge to resize.
+            <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              Click an hour to reserve work time · drag to move or delete · drag an edge to resize.
             </p>
           </div>
-          <span class="shrink-0 text-xs tabular-nums text-slate-400">
-            {{ selectedEvents.length }} events · {{ selectedTasks.length }} tasks
+          <span class="shrink-0 text-xs tabular-nums text-slate-500 dark:text-slate-400">
+            {{ countLabel(selectedEvents.length, 'event') }} ·
+            {{ countLabel(selectedTasks.length, 'task') }}
           </span>
         </div>
       </div>
@@ -1907,12 +2124,15 @@ function monthDays(cursor: Date) {
         v-if="allDayEvents.length"
         class="grid grid-cols-[4rem_1fr] border-x border-b border-slate-200 py-2 dark:border-slate-800"
       >
-        <span class="pt-1 text-[10px] uppercase tracking-wide text-slate-400">All day</span>
-        <div class="flex flex-wrap gap-2">
+        <span
+          class="pt-1.5 text-center text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400"
+          >All day</span
+        >
+        <div class="flex min-w-0 flex-wrap gap-2 pr-2">
           <button
             v-for="event in allDayEvents"
             :key="event.id"
-            class="rounded-sm border-l-2 px-2.5 py-1.5 text-left text-xs font-medium transition hover:brightness-95 dark:hover:brightness-110"
+            class="min-w-0 max-w-full truncate rounded-sm border-l-2 px-2.5 py-1.5 text-left text-xs font-medium transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 dark:hover:brightness-110"
             :style="{
               borderColor: calendarFor(event)?.color,
               backgroundColor: colorTint(calendarFor(event)?.color ?? '#64748b'),
@@ -1926,7 +2146,9 @@ function monthDays(cursor: Date) {
       </div>
 
       <div
+        ref="timelineScroller"
         class="mt-3 min-h-[32rem] max-h-[calc(100vh-17rem)] overflow-y-auto border border-slate-200 bg-white overscroll-contain dark:border-slate-800 dark:bg-slate-950"
+        role="group"
         :aria-label="`${selectedLabel}, 24 hour timeline`"
       >
         <div class="relative overflow-hidden" :style="{ height: `${timelineHeight}px` }">
@@ -1967,7 +2189,7 @@ function monthDays(cursor: Date) {
             @click="openScheduledTaskAtHour(hour)"
           >
             <time
-              class="pointer-events-none absolute -left-14 text-[10px] font-medium tabular-nums text-slate-400"
+              class="pointer-events-none absolute -left-14 text-[11px] font-medium tabular-nums text-slate-500 dark:text-slate-400"
               :class="{
                 'top-1': hour === 0,
                 'top-0 -translate-y-1/2': hour > 0 && hour < 24,
@@ -1980,10 +2202,11 @@ function monthDays(cursor: Date) {
 
           <div
             v-if="currentTimeOffset !== null"
-            class="pointer-events-none absolute left-16 right-0 z-30 border-t border-rose-500"
-            :style="{ top: `${currentTimeOffset}px` }"
+            class="pointer-events-none absolute left-16 right-0 z-30 border-t-2 border-rose-500"
+            :style="{ top: `${currentTimeOffset - 1}px` }"
+            aria-hidden="true"
           >
-            <span class="absolute -left-1 -top-1 size-2 rounded-full bg-rose-500" />
+            <span class="absolute -left-1.5 -top-[5px] size-2 rounded-full bg-rose-500" />
           </div>
 
           <div
@@ -1991,8 +2214,10 @@ function monthDays(cursor: Date) {
             class="pointer-events-none absolute left-20 right-4 z-[5] text-center"
             :style="{ top: `${9 * timelineHourHeight}px` }"
           >
-            <p class="text-xs font-medium text-slate-400">No events scheduled</p>
-            <p class="mt-1 text-[11px] text-slate-300 dark:text-slate-600">Your day is clear.</p>
+            <p class="text-sm font-medium text-slate-600 dark:text-slate-300">Nothing scheduled</p>
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Click an hour to reserve work time, or add an event.
+            </p>
           </div>
 
           <div class="pointer-events-none absolute inset-y-0 left-[4.5rem] right-1">
@@ -2050,7 +2275,7 @@ function monthDays(cursor: Date) {
               </button>
               <button
                 v-else
-                class="group pointer-events-auto absolute z-10 touch-none cursor-grab overflow-hidden rounded-sm border-l-[3px] text-left shadow-sm transition hover:brightness-95 active:cursor-grabbing dark:hover:brightness-110"
+                class="group pointer-events-auto absolute z-10 touch-none cursor-grab overflow-hidden rounded-sm border border-l-[3px] border-dashed border-slate-400 border-l-slate-500 bg-white text-left text-slate-800 transition hover:bg-slate-50 active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 dark:border-slate-600 dark:border-l-slate-400 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-900"
                 :class="[
                   { 'opacity-40': draggedTimelineItemKey === item.key },
                   timelineItemIsCompact(item) ? 'px-2 py-px' : 'px-2.5 py-1.5',
@@ -2083,7 +2308,7 @@ function monthDays(cursor: Date) {
                 <template v-else>
                   <span class="block truncate text-[11px] font-semibold">{{ item.title }}</span>
                   <span class="block truncate text-[10px] opacity-65">
-                    <time>{{ timelineTimeRange(item) }}</time> · task
+                    <time>{{ timelineTimeRange(item) }}</time> · Scheduled task
                   </span>
                 </template>
                 <span
@@ -2119,21 +2344,19 @@ function monthDays(cursor: Date) {
       <p class="sr-only" aria-live="polite">{{ timelineAnnouncement }}</p>
 
       <section v-if="untimedTasks.length" class="mt-6">
-        <h3 class="border-b border-slate-200 pb-3 text-xs font-semibold dark:border-slate-800">
-          Tasks
-        </h3>
+        <h3 class="list-heading border-b border-slate-200 dark:border-slate-800">Deadlines</h3>
         <TaskList :tasks="untimedTasks" :projects="store.projects" empty-message="" />
       </section>
     </section>
 
-    <section v-else class="mt-10 max-w-4xl">
-      <h2 class="sr-only">Agenda</h2>
+    <section v-else class="mt-6 max-w-4xl" aria-labelledby="calendar-agenda-heading">
+      <h2 id="calendar-agenda-heading" class="sr-only">Agenda, {{ periodLabel }}</h2>
       <div
         v-for="date in agendaDays"
         :key="dateKey(date)"
-        class="grid border-b border-slate-200 py-5 dark:border-slate-800 sm:grid-cols-[10rem_1fr]"
+        class="grid gap-3 border-b border-slate-200 py-5 dark:border-slate-800 sm:grid-cols-[10rem_1fr] sm:gap-0"
       >
-        <h3 class="text-sm font-semibold">
+        <h3 class="flex items-baseline gap-2 text-sm font-semibold">
           {{
             new Intl.DateTimeFormat(undefined, {
               weekday: 'short',
@@ -2141,19 +2364,64 @@ function monthDays(cursor: Date) {
               day: 'numeric',
             }).format(date)
           }}
+          <span
+            v-if="sameDay(date, today)"
+            class="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400"
+            >Today</span
+          >
         </h3>
-        <div class="mt-3 space-y-2 sm:mt-0">
-          <p v-for="event in eventsForDate(date)" :key="event.id" class="text-sm">
-            <span class="mr-3 text-xs text-slate-400">{{ eventTime(event) }}</span>
-            <span>{{ event.title }}</span>
-          </p>
-          <p v-for="task in tasksForDate(date)" :key="task.id" class="text-sm text-slate-500">
-            {{ task.title }}
-          </p>
-        </div>
+        <ul class="min-w-0 space-y-1">
+          <li v-for="event in eventsForDate(date)" :key="event.id">
+            <button
+              class="grid w-full min-w-0 grid-cols-[4.5rem_minmax(0,1fr)] items-baseline gap-2 rounded-md px-2 py-1.5 text-left text-sm transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 dark:hover:bg-slate-900"
+              type="button"
+              @click="openEventEditor(event)"
+            >
+              <span class="text-xs tabular-nums text-slate-500 dark:text-slate-400">{{
+                eventTime(event)
+              }}</span>
+              <span class="flex min-w-0 items-center gap-2">
+                <span
+                  class="size-2 shrink-0 rounded-full"
+                  aria-hidden="true"
+                  :style="{ backgroundColor: calendarFor(event)?.color ?? '#64748b' }"
+                />
+                <span class="truncate">{{ event.title }}</span>
+              </span>
+            </button>
+          </li>
+          <li
+            v-for="task in tasksForDate(date)"
+            :key="task.id"
+            class="grid min-w-0 grid-cols-[4.5rem_minmax(0,1fr)] items-baseline gap-2 px-2 py-1.5 text-sm"
+          >
+            <span class="text-xs tabular-nums text-slate-500 dark:text-slate-400">{{
+              taskTimeLabel(task, date)
+            }}</span>
+            <span class="flex min-w-0 items-center gap-2 text-slate-700 dark:text-slate-300">
+              <span
+                class="size-2 shrink-0"
+                :class="
+                  taskIsScheduledOn(task, date)
+                    ? 'border-l-2 border-dashed border-slate-400 dark:border-slate-500'
+                    : 'rounded-[2px] border border-current'
+                "
+                aria-hidden="true"
+              />
+              <span
+                class="truncate"
+                :class="{ 'line-through opacity-60': task.status === 'completed' }"
+                >{{ task.title }}</span
+              >
+            </span>
+          </li>
+        </ul>
       </div>
-      <p v-if="!agendaDays.length" class="py-16 text-center text-sm text-slate-400">
-        No upcoming events or tasks.
+      <p
+        v-if="!agendaDays.length"
+        class="py-16 text-center text-sm text-slate-500 dark:text-slate-400"
+      >
+        Nothing scheduled in the next 30 days.
       </p>
     </section>
   </div>
