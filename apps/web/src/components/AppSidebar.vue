@@ -75,7 +75,7 @@ function showAllProjects() {
         aria-label="Close navigation"
         @click="emit('close')"
       >
-        <X :size="18" />
+        <X :size="18" aria-hidden="true" />
       </button>
     </div>
 
@@ -86,7 +86,7 @@ function showAllProjects() {
         to="/inbox"
         @click="emit('close')"
       >
-        <Inbox :size="17" />
+        <Inbox :size="17" aria-hidden="true" />
         <span>Inbox</span>
         <span v-if="inboxCount" class="nav-count">{{ inboxCount }}</span>
       </RouterLink>
@@ -96,7 +96,7 @@ function showAllProjects() {
         to="/"
         @click="emit('close')"
       >
-        <LayoutDashboard :size="17" />
+        <LayoutDashboard :size="17" aria-hidden="true" />
         <span>Today</span>
       </RouterLink>
       <RouterLink
@@ -105,7 +105,7 @@ function showAllProjects() {
         to="/calendar"
         @click="emit('close')"
       >
-        <CalendarDays :size="17" />
+        <CalendarDays :size="17" aria-hidden="true" />
         <span>Calendar</span>
       </RouterLink>
       <RouterLink
@@ -114,7 +114,7 @@ function showAllProjects() {
         to="/notes"
         @click="emit('close')"
       >
-        <FileText :size="17" />
+        <FileText :size="17" aria-hidden="true" />
         <span>Notes</span>
         <span v-if="store.notes.length" class="nav-count">{{ store.notes.length }}</span>
       </RouterLink>
@@ -124,7 +124,7 @@ function showAllProjects() {
         to="/projects"
         @click="showAllProjects"
       >
-        <FolderKanban :size="17" />
+        <FolderKanban :size="17" aria-hidden="true" />
         <span>Projects</span>
         <span v-if="visibleProjects.length" class="nav-count">{{ visibleProjects.length }}</span>
       </RouterLink>
@@ -135,22 +135,30 @@ function showAllProjects() {
         to="/groups"
         @click="emit('close')"
       >
-        <Users :size="17" />
+        <Users :size="17" aria-hidden="true" />
         <span>Groups</span>
       </RouterLink>
     </nav>
 
-    <div v-if="visibleProjects.length" class="mt-8 px-2">
-      <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Your projects</span>
+    <div v-if="visibleProjects.length" class="mt-7 px-2">
+      <span
+        id="sidebar-projects-label"
+        class="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400"
+        >Your projects</span
+      >
     </div>
 
-    <div class="mt-2 min-h-0 flex-1 overflow-y-auto">
+    <div
+      class="mt-2 min-h-0 flex-1 space-y-0.5 overflow-y-auto"
+      :role="visibleProjects.length ? 'group' : undefined"
+      :aria-labelledby="visibleProjects.length ? 'sidebar-projects-label' : undefined"
+    >
       <button
         v-for="project in visibleProjects"
         :key="project.id"
-        class="group flex min-h-10 w-full items-center rounded-md px-2 text-left text-[13px] text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-white"
+        class="group flex min-h-10 w-full items-center rounded-md px-2 text-left text-[13px] text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-white dark:focus-visible:ring-slate-400"
         :class="{
-          'bg-slate-100 !text-slate-950 dark:bg-slate-900 dark:!text-white':
+          'bg-white font-medium !text-slate-950 shadow-sm ring-1 ring-slate-200/80 hover:bg-white dark:bg-slate-900 dark:!text-white dark:ring-slate-800':
             route.name === 'projects' && store.selectedProjectId === project.id,
         }"
         :aria-current="
@@ -163,24 +171,26 @@ function showAllProjects() {
       </button>
     </div>
 
-    <RouterLink
-      v-if="store.operationsAllowed"
-      class="nav-item mt-3"
-      :class="{ active: route.name === 'operations' }"
-      to="/operations"
-      @click="emit('close')"
-    >
-      <Activity :size="17" />
-      <span>Operations</span>
-    </RouterLink>
-    <RouterLink
-      class="nav-item mt-3"
-      :class="{ active: route.name === 'settings' }"
-      to="/settings"
-      @click="emit('close')"
-    >
-      <Settings :size="17" />
-      <span>Settings</span>
-    </RouterLink>
+    <div class="mt-3 space-y-1 border-t border-slate-200 pt-3 dark:border-slate-800">
+      <RouterLink
+        v-if="store.operationsAllowed"
+        class="nav-item"
+        :class="{ active: route.name === 'operations' }"
+        to="/operations"
+        @click="emit('close')"
+      >
+        <Activity :size="17" aria-hidden="true" />
+        <span>Operations</span>
+      </RouterLink>
+      <RouterLink
+        class="nav-item"
+        :class="{ active: route.name === 'settings' }"
+        to="/settings"
+        @click="emit('close')"
+      >
+        <Settings :size="17" aria-hidden="true" />
+        <span>Settings</span>
+      </RouterLink>
+    </div>
   </aside>
 </template>

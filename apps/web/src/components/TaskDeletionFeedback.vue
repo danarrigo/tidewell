@@ -44,7 +44,9 @@ function undo(event: MouseEvent, receipt: TaskDeleteUndo) {
     <div class="flex items-center gap-2">
       <p class="min-w-0 flex-1 break-words" role="status" aria-live="polite" aria-atomic="true">
         {{ store.taskDeletePending ? 'Saving task change…' : store.taskDeleteMessage }}
-        <span v-if="expiredCount">{{ expiredCount }} deletion Undo expired.</span>
+        <span v-if="expiredCount"
+          >{{ expiredCount }} deletion Undo{{ expiredCount === 1 ? '' : 's' }} expired.</span
+        >
       </p>
       <button
         v-if="expiredCount === store.taskDeleteUndos.length"
