@@ -350,7 +350,7 @@ function submitSubtask() {
         >
           <CalendarClock :size="12" aria-hidden="true" />
           <span class="sr-only">{{ overdue ? 'Overdue, was due' : 'Due' }}</span>
-          {{ dueLabel }}
+          <span>{{ dueLabel }}</span>
         </span>
         <span v-if="task.recurrence !== 'none'" class="inline-flex items-center gap-1 capitalize">
           <Repeat2 :size="12" aria-hidden="true" />
@@ -359,7 +359,7 @@ function submitSubtask() {
         <span v-if="reminderLabel" class="inline-flex items-center gap-1">
           <Bell :size="12" aria-hidden="true" />
           <span class="sr-only">Reminder</span>
-          {{ reminderLabel }}
+          <span>{{ reminderLabel }}</span>
         </span>
         <span
           v-for="label in task.labels"
