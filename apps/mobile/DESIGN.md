@@ -23,7 +23,7 @@ colors:
   on-surface: "#13303F"
   on-surface-variant: "#4F6873"
   outline: "#CBD9DB"
-  outline-strong: "#8FA8AE"
+  outline-strong: "#738D94"
   scrim: "rgba(14, 42, 59, 0.4)"
   shell-dark: "#0F2A3A"
   on-shell-dark: "#EAF4F4"
