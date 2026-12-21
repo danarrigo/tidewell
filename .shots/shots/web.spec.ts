@@ -56,7 +56,7 @@ test('populated screens', async ({ page }) => {
   for (const [name, label] of [['22-new-task', /new task|add task|create task/i], ['23-new-project', /new project/i]] as const) {
     try {
       await page.goto(name === '23-new-project' ? '/projects' : '/'); await settle(page)
-      await page.getByRole('button', { name: label }).first().click({ timeout: 4000 })
+      await page.getByRole('button', { name: label }).first().click({ timeout: 2500 })
       await page.waitForTimeout(600); await shot(page, name, false)
     } catch (e) { console.log('dialog failed', name, String(e).slice(0, 160)) }
   }
@@ -69,11 +69,11 @@ test('populated screens', async ({ page }) => {
   } catch (e) { console.log('calendar views failed', String(e).slice(0, 160)) }
   try {
     await page.goto('/notes'); await settle(page)
-    await page.getByText('Proposal outline').first().click({ timeout: 4000 }); await settle(page); await shot(page, '05-notes-open')
+    await page.getByText('Proposal outline').first().click({ timeout: 2500 }); await settle(page); await shot(page, '05-notes-open')
   } catch (e) { console.log('note open failed', String(e).slice(0, 160)) }
   try {
     await page.goto('/projects'); await settle(page)
-    await page.getByText('Thesis proposal').first().click({ timeout: 4000 }); await settle(page); await shot(page, '04-projects-open')
+    await page.getByText('Thesis proposal').first().click({ timeout: 2500 }); await settle(page); await shot(page, '04-projects-open')
   } catch (e) { console.log('project open failed', String(e).slice(0, 160)) }
 })
 

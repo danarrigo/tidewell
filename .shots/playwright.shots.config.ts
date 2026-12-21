@@ -3,7 +3,7 @@ export default defineConfig({
   testDir: './shots',
   fullyParallel: false,
   workers: 1,
-  timeout: 120_000,
+  timeout: 1_200_000,
   reporter: 'list',
   use: { baseURL: 'http://127.0.0.1:5173', timezoneId: 'Asia/Jakarta', locale: 'en-US' },
   projects: [

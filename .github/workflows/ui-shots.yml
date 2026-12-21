@@ -5,7 +5,7 @@ on:
     branches: ['shots/**']
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   shots:
@@ -79,3 +79,15 @@ jobs:
           name: ui-shots
           path: /tmp/shots
           retention-days: 3
+      - if: always()
+        name: Publish screenshots to a branch
+        env:
+          SRC_BRANCH: ${{ github.ref_name }}
+        run: |
+          out="shots-output/${SRC_BRANCH#shots/}"
+          cd /tmp/shots
+          git init -q -b "$out"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "Screenshots for $SRC_BRANCH"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$out"
