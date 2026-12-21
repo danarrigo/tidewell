@@ -166,7 +166,7 @@ async function deleteAccount() {
           <li v-for="section in sections" :key="section.id">
             <a
               :href="`#${section.id}`"
-              class="inline-flex min-h-9 items-center rounded-md text-slate-600 underline-offset-4 hover:text-slate-950 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 dark:text-slate-400 dark:hover:text-white lg:px-2"
+              class="inline-flex min-h-10 items-center rounded-md text-slate-600 underline-offset-4 hover:text-slate-950 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 dark:text-slate-400 dark:hover:text-white lg:px-2"
               >{{ section.label }}</a
             >
           </li>
@@ -457,12 +457,12 @@ async function deleteAccount() {
           </p>
           <div class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
             <RouterLink
-              class="inline-flex min-h-9 items-center underline underline-offset-4"
+              class="inline-flex min-h-10 items-center underline underline-offset-4"
               to="/privacy"
               >Privacy Policy</RouterLink
             >
             <RouterLink
-              class="inline-flex min-h-9 items-center underline underline-offset-4"
+              class="inline-flex min-h-10 items-center underline underline-offset-4"
               to="/terms"
               >Terms of Service</RouterLink
             >

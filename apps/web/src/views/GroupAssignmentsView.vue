@@ -260,7 +260,7 @@ onBeforeUnmount(() => {
       <div class="min-w-0">
         <RouterLink
           :to="{ name: 'groups' }"
-          class="-ml-1 inline-flex min-h-9 items-center gap-1 rounded-md px-1 text-sm font-medium text-slate-600 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 dark:text-slate-300 dark:hover:text-white"
+          class="-ml-1 inline-flex min-h-10 items-center gap-1 rounded-md px-1 text-sm font-medium text-slate-600 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 dark:text-slate-300 dark:hover:text-white"
           ><ChevronLeft :size="16" aria-hidden="true" />Back to Groups</RouterLink
         >
         <h1 class="page-title mt-2">Assignments</h1>
@@ -452,7 +452,7 @@ onBeforeUnmount(() => {
 
     <template v-if="group">
       <div
-        class="inline-flex rounded-lg border border-slate-200 p-1 dark:border-slate-800"
+        class="inline-flex max-w-full flex-wrap rounded-lg border border-slate-200 p-1 dark:border-slate-800"
         role="group"
         aria-label="Assignment lifecycle"
       >
