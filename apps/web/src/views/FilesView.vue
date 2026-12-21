@@ -48,15 +48,17 @@ function fileContext(file: FileRecord) {
 
 <template>
   <div class="mx-auto max-w-5xl px-5 py-10 sm:px-8 lg:px-12 lg:py-14">
-    <div class="flex items-end justify-between gap-4">
-      <div>
+    <div class="flex flex-col items-start gap-5 sm:flex-row sm:items-end sm:justify-between">
+      <div class="min-w-0">
         <h1 class="page-title !mt-0">Files</h1>
         <p class="page-description">
           Private attachments stored in your configured object storage.
         </p>
       </div>
-      <label class="primary-button cursor-pointer">
-        <FileUp :size="16" /> {{ uploading ? 'Uploading…' : 'Upload file' }}
+      <label
+        class="primary-button cursor-pointer has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-35 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-slate-400 has-[:focus-visible]:ring-offset-2 dark:has-[:focus-visible]:ring-offset-slate-950"
+      >
+        <FileUp :size="16" aria-hidden="true" /> {{ uploading ? 'Uploading…' : 'Upload file' }}
         <input
           class="sr-only"
           type="file"
@@ -66,17 +68,19 @@ function fileContext(file: FileRecord) {
       </label>
     </div>
     <FileUsageStatus />
-    <p v-if="error" role="alert" class="mt-5 text-sm text-rose-600">{{ error }}</p>
+    <p v-if="error" role="alert" class="mt-5 text-sm text-rose-700 dark:text-rose-300">
+      {{ error }}
+    </p>
 
     <div class="mt-10 border-y border-slate-200 dark:border-slate-800">
       <div
         v-for="file in store.files"
         :key="file.id"
-        class="flex items-center gap-4 border-b border-slate-100 px-2 py-4 last:border-0 dark:border-slate-900"
+        class="flex items-center gap-2 border-b border-slate-100 py-3 pl-1 last:border-0 dark:border-slate-900 sm:gap-4 sm:px-2"
       >
         <div class="min-w-0 flex-1">
-          <p class="truncate text-sm font-medium">{{ file.filename }}</p>
-          <p class="mt-1 text-xs text-slate-400">
+          <p class="truncate text-sm font-medium" :title="file.filename">{{ file.filename }}</p>
+          <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
             {{ bytes(file.byte_size) }} · {{ fileContext(file) }} ·
             {{ new Date(file.created_at).toLocaleDateString() }}
           </p>
@@ -87,20 +91,23 @@ function fileContext(file: FileRecord) {
           :download="file.filename"
           :aria-label="`Download ${file.filename}`"
         >
-          <Download :size="16" />
+          <Download :size="16" aria-hidden="true" />
         </a>
         <button
-          class="icon-button hover:!text-rose-600"
+          class="icon-button hover:!text-rose-700 dark:hover:!text-rose-400"
           type="button"
           :aria-label="`Delete ${file.filename}`"
           @click="remove(file)"
         >
-          <Trash2 :size="16" />
+          <Trash2 :size="16" aria-hidden="true" />
         </button>
       </div>
-      <p v-if="!store.files.length" class="py-16 text-center text-sm text-slate-400">
-        No files uploaded.
-      </p>
+      <div v-if="!store.files.length" class="py-16 text-center">
+        <p class="text-sm font-medium">No files uploaded</p>
+        <p class="mx-auto mt-1 max-w-sm text-sm leading-6 text-slate-500 dark:text-slate-400">
+          Upload a file here, or attach one to a project, task or note from its editor.
+        </p>
+      </div>
     </div>
   </div>
 </template>
