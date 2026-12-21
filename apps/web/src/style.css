@@ -123,6 +123,10 @@ input:disabled {
     @apply mt-2 block h-11 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900 outline-none transition focus:border-slate-500 focus:ring-1 focus:ring-slate-500 disabled:bg-slate-50 disabled:text-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:focus:border-slate-400 dark:focus:ring-slate-400 dark:disabled:bg-slate-900 dark:disabled:text-slate-400;
   }
 
+  textarea.field-input {
+    @apply h-auto py-2.5 leading-6;
+  }
+
   .page-title {
     @apply mt-1 text-3xl font-semibold tracking-[-0.04em] text-slate-950 dark:text-white sm:text-[2.5rem];
   }
@@ -156,8 +160,8 @@ input:disabled {
 }
 
 .priority-dot {
-  width: 0.3rem;
-  height: 0.3rem;
+  width: 0.375rem;
+  height: 0.375rem;
   border-radius: 9999px;
   background: #94a3b8;
 }
