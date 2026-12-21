@@ -422,6 +422,27 @@ function goToToday() {
   selectDate(today.value)
 }
 
+// Keep Tab inside an open modal so focus never lands on the page behind it.
+function keepFocusInDialog(event: KeyboardEvent) {
+  const dialog = event.currentTarget
+  if (!(dialog instanceof HTMLElement)) return
+  const focusable = [
+    ...dialog.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])',
+    ),
+  ].filter((element) => element.tabIndex >= 0 && element.getClientRects().length > 0)
+  const first = focusable[0]
+  const last = focusable.at(-1)
+  if (!first || !last) return
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault()
+    first.focus()
+  }
+}
+
 function rememberEventOpener() {
   eventOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null
 }
@@ -1338,10 +1359,12 @@ function monthDays(cursor: Date) {
       aria-modal="true"
       aria-label="New scheduled task"
       @keydown.esc="taskFormOpen = false"
+      @keydown.tab="keepFocusInDialog"
     >
       <button
         class="absolute inset-0 bg-slate-950/30 dark:bg-slate-950/70"
         type="button"
+        tabindex="-1"
         aria-label="Close task form"
         @click="taskFormOpen = false"
       />
@@ -1591,10 +1614,12 @@ function monthDays(cursor: Date) {
       aria-modal="true"
       :aria-label="editingEvent ? 'Edit event' : 'New event'"
       @keydown.esc="closeEventForm"
+      @keydown.tab="keepFocusInDialog"
     >
       <button
         class="absolute inset-0 bg-slate-950/30 dark:bg-slate-950/70"
         type="button"
+        tabindex="-1"
         aria-label="Close event form"
         @click="closeEventForm"
       />
