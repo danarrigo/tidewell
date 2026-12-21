@@ -16,6 +16,7 @@ const conflicts = ref<SyncConflict[]>([])
 const activity = ref<ActivityEntry[]>([])
 const trackedJob = ref<Synchronization | null>(null)
 const loading = ref(true)
+const refreshing = ref(false)
 const busy = ref(false)
 const error = ref('')
 const message = ref('')
@@ -72,6 +73,15 @@ async function refresh() {
       loading.value = false
       scheduleRefresh()
     }
+  }
+}
+
+async function refreshNow() {
+  refreshing.value = true
+  try {
+    await refresh()
+  } finally {
+    refreshing.value = false
   }
 }
 
@@ -148,39 +158,59 @@ onBeforeUnmount(() => {
 
 <template>
   <section
-    class="border-b border-slate-200 py-8 dark:border-slate-800"
+    class="py-6"
     aria-label="Google Calendar synchronization"
+    :aria-busy="refreshing || busy"
   >
-    <div class="flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <h2 class="text-sm font-semibold">Google Calendar</h2>
-        <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
-          {{
-            !integration
-              ? loading
-                ? 'Loading Google connection…'
-                : 'Google connection status unavailable.'
-              : integration.connected
-                ? 'Connected with encrypted credentials.'
-                : 'Not connected. Connect Google to synchronize calendars and scheduled tasks.'
-          }}
-        </p>
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div class="flex min-w-0 flex-wrap items-center gap-2">
+        <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Google Calendar</h3>
+        <span
+          v-if="integration"
+          class="inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium"
+          :class="
+            integration.connected && !disconnecting
+              ? 'border-emerald-200 text-emerald-700 dark:border-emerald-900 dark:text-emerald-400'
+              : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-400'
+          "
+          >{{
+            disconnecting ? 'Disconnecting' : integration.connected ? 'Connected' : 'Not connected'
+          }}</span
+        >
       </div>
+      <button
+        class="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white"
+        type="button"
+        :disabled="refreshing || busy"
+        @click="refreshNow"
+      >
+        <RefreshCw :size="14" aria-hidden="true" :class="{ 'animate-spin': refreshing }" />
+        Refresh<span class="sr-only"> status</span>
+      </button>
+    </div>
+    <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">
+      {{
+        !integration
+          ? loading
+            ? 'Loading Google connection…'
+            : 'Google connection status unavailable.'
+          : integration.connected
+            ? 'Connected with encrypted credentials.'
+            : 'Not connected. Connect Google to synchronize calendars and scheduled tasks.'
+      }}
+    </p>
+
+    <div
+      v-if="(integration && !integration.connected && !disconnecting) || integration?.connected"
+      class="mt-4 flex flex-wrap gap-2"
+    >
       <a
         v-if="integration && !integration.connected && !disconnecting"
         class="primary-button"
         :href="api.apiUrl('/api/v1/auth/google/calendar/start')"
         >Connect Google</a
       >
-      <div v-if="integration?.connected" class="flex flex-wrap gap-2">
-        <button
-          class="secondary-button"
-          type="button"
-          :disabled="disabled"
-          @click="queue(api.discoverGoogleCalendars)"
-        >
-          <RefreshCw :size="14" /> Discover calendars
-        </button>
+      <template v-if="integration?.connected">
         <button
           class="primary-button"
           type="button"
@@ -189,45 +219,54 @@ onBeforeUnmount(() => {
         >
           Sync now
         </button>
-      </div>
+        <button
+          class="secondary-button"
+          type="button"
+          :disabled="disabled"
+          @click="queue(api.discoverGoogleCalendars)"
+        >
+          <RefreshCw :size="14" aria-hidden="true" /> Discover calendars
+        </button>
+      </template>
     </div>
-    <p class="mt-4 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">
-      Connecting lets Tidewell view your Google calendar list and access roles and read, create,
-      update, or delete events on calendars allowed by your Google permissions. Tidewell stores
-      synchronized event fields and encrypted OAuth credentials only to provide calendar and
-      scheduled-task synchronization. It does not use Google data for advertising, sale, or AI
-      training. You can disconnect at any time. See the
-      <RouterLink class="underline" to="/privacy">Privacy Policy</RouterLink>.
-    </p>
-    <p v-if="job" role="status" class="mt-4 text-xs leading-5 text-slate-500">
+
+    <p
+      v-if="job"
+      role="status"
+      class="mt-4 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300"
+    >
       {{ synchronizationMessage(job) }}
     </p>
-    <p v-if="integration?.pending_synchronization_count" class="mt-2 text-xs text-slate-500">
-      {{ integration.pending_synchronization_count }} job(s) waiting, running, or retrying. A
-      completed request does not mean all changes are synchronized.
+    <p
+      v-if="integration?.pending_synchronization_count"
+      class="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400"
+    >
+      {{ integration.pending_synchronization_count }}
+      {{ integration.pending_synchronization_count === 1 ? 'job is' : 'jobs are' }} waiting,
+      running, or retrying. A completed request does not mean every change is synchronized.
     </p>
     <p
       v-if="integration?.failed_synchronization_count"
-      class="mt-2 text-xs text-amber-700 dark:text-amber-400"
+      class="mt-2 max-w-2xl text-sm leading-6 text-amber-800 dark:text-amber-300"
     >
-      {{ integration.failed_synchronization_count }} job(s) stopped after repeated failures. Try the
-      affected action again, or reconnect Google and check calendar permissions.
+      {{ integration.failed_synchronization_count }}
+      {{ integration.failed_synchronization_count === 1 ? 'job' : 'jobs' }} stopped after repeated
+      failures. Try the affected action again, or reconnect Google and check calendar permissions.
     </p>
-    <p v-if="message" role="status" class="mt-3 text-xs text-slate-500">{{ message }}</p>
-    <p v-if="error" role="alert" class="mt-3 text-xs text-rose-600">{{ error }}</p>
-    <button
-      class="mt-4 text-sm font-medium underline underline-offset-4 disabled:opacity-50"
-      type="button"
-      :disabled="loading || busy"
-      @click="refresh"
-    >
-      {{ loading ? 'Refreshing status…' : 'Refresh status' }}
-    </button>
+    <p v-if="message" role="status" class="mt-3 text-sm text-slate-600 dark:text-slate-300">
+      {{ message }}
+    </p>
+    <p v-if="error" role="alert" class="mt-3 text-sm text-rose-700 dark:text-rose-400">
+      {{ error }}
+    </p>
+
     <div v-if="conflicts.length" class="mt-6">
-      <h3 class="text-xs font-semibold uppercase tracking-wide text-amber-600">Needs a decision</h3>
+      <h4 class="text-sm font-semibold text-amber-800 dark:text-amber-300">
+        Needs a decision ({{ conflicts.length }})
+      </h4>
       <p
         v-if="conflicts.some((conflict) => !deletionConflict(conflict))"
-        class="mt-2 text-xs leading-5 text-slate-500"
+        class="mt-1 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400"
       >
         Both copies changed. Choose which version to keep; the other version's changes will be
         replaced. A Google deletion removes an event or unschedules a task, not the task itself.
@@ -235,13 +274,13 @@ onBeforeUnmount(() => {
       <div
         v-for="conflict in conflicts"
         :key="conflict.id"
-        class="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-100 py-3 dark:border-slate-900"
+        class="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3 dark:border-slate-800"
       >
-        <div class="min-w-0 flex-1 text-sm">
-          <p class="break-words">{{ conflict.title }}</p>
+        <div class="min-w-0 flex-1 basis-48 text-sm">
+          <p class="break-words font-medium">{{ conflict.title }}</p>
           <p
             v-if="deletionConflict(conflict)"
-            class="mt-1 text-xs text-slate-500 dark:text-slate-400"
+            class="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400"
           >
             The task stays deleted. Keep Google keeps the current Google event as a standalone
             event, without restoring the task.
@@ -249,7 +288,7 @@ onBeforeUnmount(() => {
         </div>
         <button
           v-if="conflict.allowed_resolutions.includes('google')"
-          class="secondary-button !h-8 !text-xs"
+          class="secondary-button"
           type="button"
           :disabled="disabled"
           @click="resolve(conflict, 'google')"
@@ -258,7 +297,7 @@ onBeforeUnmount(() => {
         </button>
         <button
           v-if="conflict.allowed_resolutions.includes('tidewell')"
-          class="secondary-button !h-8 !text-xs"
+          class="secondary-button"
           type="button"
           :disabled="disabled"
           @click="resolve(conflict, 'tidewell')"
@@ -267,7 +306,7 @@ onBeforeUnmount(() => {
         </button>
         <button
           v-if="conflict.allowed_resolutions.includes('latest')"
-          class="secondary-button !h-8 !text-xs"
+          class="secondary-button"
           type="button"
           :disabled="disabled"
           @click="resolve(conflict, 'latest')"
@@ -276,31 +315,47 @@ onBeforeUnmount(() => {
         </button>
       </div>
     </div>
+
     <div v-if="activity.length" class="mt-6">
-      <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-400">Recent activity</h3>
-      <p
-        v-for="entry in activity.slice(0, 5)"
-        :key="`${entry.created_at}:${entry.kind}`"
-        class="mt-2 text-xs text-slate-500"
-      >
-        {{ entry.message }} ·
-        {{
-          new Date(entry.created_at).toLocaleString(undefined, {
-            dateStyle: 'medium',
-            timeStyle: 'short',
-          })
-        }}
-      </p>
+      <h4 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Recent activity</h4>
+      <ul class="mt-2 space-y-1.5">
+        <li
+          v-for="entry in activity.slice(0, 5)"
+          :key="`${entry.created_at}:${entry.kind}`"
+          class="text-sm leading-6 text-slate-500 dark:text-slate-400"
+        >
+          {{ entry.message }}
+          <span class="whitespace-nowrap text-slate-500 dark:text-slate-400"
+            >·
+            {{
+              new Date(entry.created_at).toLocaleString(undefined, {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              })
+            }}</span
+          >
+        </li>
+      </ul>
     </div>
-    <div v-if="integration?.connected" class="mt-6 flex flex-wrap items-center gap-4 text-xs">
+
+    <p class="mt-6 max-w-2xl text-xs leading-5 text-slate-500 dark:text-slate-400">
+      Connecting lets Tidewell view your Google calendar list and access roles and read, create,
+      update, or delete events on calendars allowed by your Google permissions. Tidewell stores
+      synchronized event fields and encrypted OAuth credentials only to provide calendar and
+      scheduled-task synchronization. It does not use Google data for advertising, sale, or AI
+      training. You can disconnect at any time. See the
+      <RouterLink class="underline underline-offset-4" to="/privacy">Privacy Policy</RouterLink>.
+    </p>
+
+    <div v-if="integration?.connected" class="mt-4 flex flex-wrap items-center gap-2">
       <a
         v-if="!disconnecting"
-        class="underline"
+        class="secondary-button"
         :href="api.apiUrl('/api/v1/auth/google/calendar/start')"
         >Reconnect Google</a
       >
       <button
-        class="text-rose-600 hover:underline"
+        class="secondary-button text-rose-700 dark:text-rose-400"
         type="button"
         :disabled="disabled"
         @click="disconnectGoogle"

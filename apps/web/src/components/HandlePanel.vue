@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
+import { RefreshCw } from '@lucide/vue'
 import * as api from '../api/client'
 import type { HandleProfile } from '../api/types'
 import { useWorkspaceStore } from '../stores/workspace'
@@ -136,21 +137,47 @@ onBeforeUnmount(() => {
 
 <template>
   <section
-    class="border-b border-slate-200 py-8 dark:border-slate-800"
+    class="border-t border-slate-200 py-8 dark:border-slate-800"
     aria-labelledby="handle-heading"
     :aria-busy="loading || busy"
   >
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <h2 id="handle-heading" class="text-sm font-semibold">Your @handle</h2>
-      <button type="button" class="secondary-button" :disabled="loading || busy" @click="refresh">
-        Refresh handle
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div class="flex min-w-0 flex-wrap items-center gap-2">
+        <h2 id="handle-heading" class="text-base font-semibold text-slate-950 dark:text-white">
+          Your @handle
+        </h2>
+        <span
+          v-if="profile"
+          class="inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium"
+          :class="
+            profile.handle
+              ? 'border-emerald-200 text-emerald-700 dark:border-emerald-900 dark:text-emerald-400'
+              : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-400'
+          "
+          >{{ profile.handle ? 'Claimed' : 'Not claimed' }}</span
+        >
+      </div>
+      <button
+        type="button"
+        class="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white"
+        :disabled="loading || busy"
+        @click="refresh"
+      >
+        <RefreshCw :size="14" aria-hidden="true" :class="{ 'animate-spin': loading }" />
+        Refresh<span class="sr-only"> handle</span>
       </button>
     </div>
-    <p class="mt-3 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">
-      A unique public name for group invitations as Groups becomes available. Your display name,
-      email and Discord account are unchanged. There is no public account directory.
+    <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">
+      A unique public name people use to invite you to groups. It does not change your display name
+      or email, and there is no public directory of accounts.
     </p>
-    <p v-if="loading && !profile" role="status" class="mt-4 text-sm">Loading your handle…</p>
+    <p
+      v-if="loading && !profile"
+      role="status"
+      class="mt-4 text-sm text-slate-500 dark:text-slate-400"
+    >
+      Loading your handle…
+    </p>
     <p v-if="error" role="alert" class="mt-4 text-sm text-rose-700 dark:text-rose-400">
       {{ error }}
     </p>
@@ -158,8 +185,10 @@ onBeforeUnmount(() => {
       {{ message }}
     </p>
     <div v-if="profile?.handle" class="mt-4">
-      <p class="break-all font-medium">@{{ profile.handle }}</p>
-      <p class="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
+      <p class="break-all text-base font-medium text-slate-950 dark:text-white">
+        @{{ profile.handle }}
+      </p>
+      <p class="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">
         This handle cannot be changed or transferred to another account.
       </p>
     </div>
@@ -173,7 +202,7 @@ onBeforeUnmount(() => {
       <input
         id="profile-handle"
         v-model="input"
-        class="field-input mt-2"
+        class="field-input max-w-sm"
         name="handle"
         maxlength="64"
         autocomplete="off"
@@ -184,8 +213,7 @@ onBeforeUnmount(() => {
         placeholder="@yourname"
       />
       <p id="handle-help" class="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-        3-30 letters, numbers or underscores. Capitalization does not matter. Some names are
-        reserved.
+        3–30 letters, numbers or underscores. Capitals are ignored, and some names are reserved.
       </p>
       <p v-if="valid" class="mt-3 break-all text-sm">
         You are choosing <strong>@{{ canonical }}</strong
@@ -195,26 +223,26 @@ onBeforeUnmount(() => {
         <input
           v-model="acknowledged"
           type="checkbox"
-          class="mt-1.5 shrink-0"
+          class="mt-1 size-4 shrink-0 accent-slate-900 dark:accent-slate-200"
           :disabled="busy || loading || stale"
         />
         <span
-          >I understand this handle is public and permanent. It cannot be changed or reused after
-          account deletion; only a one-way reservation remains to prevent impersonation.</span
+          >I understand this handle is public and permanent. It cannot be changed, and it stays
+          reserved after account deletion so no one else can use it.</span
         >
       </label>
-      <p class="mt-3 text-sm">
-        <RouterLink to="/privacy#handles" class="underline underline-offset-4"
+      <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+        <button
+          class="primary-button"
+          type="submit"
+          :disabled="!valid || !acknowledged || busy || loading || stale"
+        >
+          {{ busy ? 'Claiming…' : 'Claim handle' }}
+        </button>
+        <RouterLink to="/privacy#handles" class="text-sm underline underline-offset-4"
           >Handle privacy and retention</RouterLink
         >
-      </p>
-      <button
-        class="primary-button mt-4"
-        type="submit"
-        :disabled="!valid || !acknowledged || busy || loading || stale"
-      >
-        {{ busy ? 'Claiming…' : 'Claim handle' }}
-      </button>
+      </div>
     </form>
   </section>
 </template>
