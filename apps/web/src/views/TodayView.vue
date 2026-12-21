@@ -152,9 +152,12 @@ function calendarAriaLabel(date: Date) {
 
 function eventTime(event: CalendarEvent) {
   if (event.all_day) return 'All day'
-  return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(
-    new Date(event.starts_at),
-  )
+  // Same 24-hour clock as the calendar, so a time reads the same on both screens.
+  return new Intl.DateTimeFormat(undefined, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date(event.starts_at))
 }
 
 async function reviewDay() {
