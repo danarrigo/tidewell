@@ -73,10 +73,14 @@ function clear() {
   mobileOpen.value = false
 }
 
+function narrowLayout() {
+  return Boolean(mobileToggle.value?.getClientRects().length)
+}
+
 async function closeFromKeyboard() {
-  const wasMobile = mobileOpen.value
+  const returnToToggle = mobileOpen.value && narrowLayout()
   clear()
-  if (wasMobile) {
+  if (returnToToggle) {
     await nextTick()
     mobileToggle.value?.focus()
   }
@@ -99,7 +103,7 @@ function chooseSelected() {
 }
 
 async function focusSearch() {
-  mobileOpen.value = true
+  if (narrowLayout()) mobileOpen.value = true
   await nextTick()
   input.value?.focus()
   input.value?.select()
