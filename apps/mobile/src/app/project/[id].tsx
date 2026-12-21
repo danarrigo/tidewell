@@ -1,9 +1,9 @@
 import { Stack, useLocalSearchParams } from 'expo-router'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 
 import type { Task } from '@/api/client'
 import { SectionLabel } from '@/components/ListRow'
-import { EmptyState, Loading } from '@/components/States'
+import { EmptyState, Failure, Loading } from '@/components/States'
 import { TaskRow } from '@/components/TaskRow'
 import { useProjects } from '@/projects/data'
 import { gutter, space, type, useColors } from '@/theme'
@@ -26,20 +26,43 @@ export default function ProjectScreen() {
     .filter((task) => task.status !== 'completed')
     .sort((a, b) => a.position - b.position)
   const done = own.filter((task) => task.status === 'completed')
+  const failure = (!projects.data && projects.error) || (!tasks.data && tasks.error)
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.surface }]}>
       <Stack.Screen options={{ title: project?.name ?? 'Project' }} />
-      {!project || tasks.isPending ? (
+      {failure ? (
+        <Failure
+          error={failure}
+          onRetry={() => {
+            if (projects.error) void projects.refetch()
+            if (tasks.error) void tasks.refetch()
+          }}
+        />
+      ) : projects.isPending || tasks.isPending ? (
         <Loading />
+      ) : !project ? (
+        <EmptyState title="Project not found" body="It may have been deleted or archived." />
       ) : (
-        <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: space.xxl }}
+          refreshControl={
+            <RefreshControl
+              refreshing={projects.isRefetching || tasks.isRefetching}
+              onRefresh={() => {
+                void projects.refetch()
+                void tasks.refetch()
+              }}
+              colors={[colors.primary]}
+            />
+          }
+        >
           {project.outcome ? (
             <Text style={[type.body, styles.outcome, { color: colors.onSurfaceVariant }]}>
               {project.outcome}
             </Text>
           ) : null}
-          <SectionLabel>{`Open · ${open.length}`}</SectionLabel>
+          <SectionLabel detail={String(open.length)}>Open</SectionLabel>
           {open.length ? (
             open.map((task) => (
               <TaskRow
@@ -50,11 +73,18 @@ export default function ProjectScreen() {
               />
             ))
           ) : (
-            <EmptyState title="Nothing open" body="Every task in this project is done." />
+            <EmptyState
+              title="Nothing open"
+              body={
+                done.length
+                  ? 'Every task in this project is done.'
+                  : 'Tasks filed in this project show here.'
+              }
+            />
           )}
           {done.length ? (
             <>
-              <SectionLabel>{`Done · ${done.length}`}</SectionLabel>
+              <SectionLabel detail={String(done.length)}>Done</SectionLabel>
               {done.map((task) => (
                 <TaskRow key={task.id} task={task} onToggle={(t) => toggle.mutate(t)} />
               ))}

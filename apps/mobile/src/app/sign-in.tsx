@@ -1,7 +1,7 @@
 import { Image } from 'expo-image'
 import * as WebBrowser from 'expo-web-browser'
 import { useState } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useSession } from '@/auth/session'
@@ -29,14 +29,12 @@ export default function SignInScreen() {
   const open = (path: string) => void WebBrowser.openBrowserAsync(`https://tidewell.example${path}`)
 
   return (
-    <View
-      style={[
+    // Scrolls when the copy outgrows a small phone or a large font size.
+    <ScrollView
+      style={{ backgroundColor: colors.shell }}
+      contentContainerStyle={[
         styles.screen,
-        {
-          backgroundColor: colors.shell,
-          paddingTop: insets.top,
-          paddingBottom: insets.bottom + space.xl,
-        },
+        { paddingTop: insets.top, paddingBottom: insets.bottom + space.xl },
       ]}
     >
       <View style={styles.top}>
@@ -79,10 +77,17 @@ export default function SignInScreen() {
           </Text>
         </Pressable>
 
+        {/* Plain on-shell text with an icon: buoy orange is kept for now and capture. */}
         {error ? (
-          <Text accessibilityLiveRegion="polite" style={[type.support, { color: colors.tideOver }]}>
-            {error}
-          </Text>
+          <View style={styles.error}>
+            <Icon name="error" color={colors.onShell} size={20} />
+            <Text
+              accessibilityLiveRegion="polite"
+              style={[type.support, styles.errorText, { color: colors.onShell }]}
+            >
+              {error}
+            </Text>
+          </View>
         ) : null}
 
         <View style={styles.action}>
@@ -109,12 +114,17 @@ export default function SignInScreen() {
           in Settings.
         </Text>
       </View>
-    </View>
+    </ScrollView>
   )
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, paddingHorizontal: gutter, justifyContent: 'space-between' },
+  screen: {
+    flexGrow: 1,
+    paddingHorizontal: gutter,
+    justifyContent: 'space-between',
+    gap: space.xxl,
+  },
   top: { marginTop: 88, gap: space.lg },
   lead: { marginTop: space.xl },
   bottom: { gap: space.xl },
@@ -132,4 +142,6 @@ const styles = StyleSheet.create({
   action: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
   google: { width: 216, height: 48 },
   link: { textDecorationLine: 'underline' },
+  error: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
+  errorText: { flex: 1 },
 })

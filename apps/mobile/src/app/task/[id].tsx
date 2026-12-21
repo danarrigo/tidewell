@@ -16,7 +16,7 @@ import {
 import { client, describeError, unwrap, updateTask, type Task } from '@/api/client'
 import { Icon } from '@/components/Icon'
 import { SectionLabel } from '@/components/ListRow'
-import { EmptyState } from '@/components/States'
+import { EmptyState, Failure, Loading } from '@/components/States'
 import { useProjects } from '@/projects/data'
 import { gutter, space, type, useColors } from '@/theme'
 import { keys, useTasks } from '@/today/data'
@@ -81,9 +81,9 @@ export default function TaskScreen() {
   })
 
   if (!task) {
-    return tasks.isPending ? null : (
-      <EmptyState title="Task not found" body="It may have been deleted." />
-    )
+    if (tasks.isPending) return <Loading />
+    if (tasks.error) return <Failure error={tasks.error} onRetry={() => void tasks.refetch()} />
+    return <EmptyState title="Task not found" body="It may have been deleted." />
   }
 
   const done = task.status === 'completed'
@@ -134,13 +134,23 @@ export default function TaskScreen() {
             textChanged ? (
               <Pressable
                 accessibilityRole="button"
-                onPress={() => title.trim() && save.mutate({ title: title.trim(), description })}
+                accessibilityLabel="Save changes"
+                accessibilityState={{ disabled: !title.trim(), busy: save.isPending }}
+                disabled={!title.trim() || save.isPending}
+                onPress={() => save.mutate({ title: title.trim(), description })}
                 style={styles.headerButton}
               >
                 {save.isPending ? (
                   <ActivityIndicator color={colors.primary} />
                 ) : (
-                  <Text style={[type.supportStrong, { color: colors.primary }]}>Save</Text>
+                  <Text
+                    style={[
+                      type.supportStrong,
+                      { color: title.trim() ? colors.primary : colors.onSurfaceVariant },
+                    ]}
+                  >
+                    Save
+                  </Text>
                 )}
               </Pressable>
             ) : null,
@@ -151,7 +161,10 @@ export default function TaskScreen() {
         contentContainerStyle={{ paddingBottom: space.xxl }}
       >
         {error ? (
-          <Text style={[type.support, styles.pad, { color: colors.error }]}>
+          <Text
+            accessibilityLiveRegion="polite"
+            style={[type.support, styles.pad, styles.error, { color: colors.error }]}
+          >
             {describeError(error)}
           </Text>
         ) : null}
@@ -160,6 +173,8 @@ export default function TaskScreen() {
           value={title}
           onChangeText={setTitle}
           multiline
+          placeholder="Task title"
+          placeholderTextColor={colors.onSurfaceVariant}
           cursorColor={colors.buoy}
           selectionColor={colors.primaryContainer}
           style={[type.title, styles.title, { color: colors.onSurface }, done && styles.struck]}
@@ -184,6 +199,8 @@ export default function TaskScreen() {
 
         <Pressable
           accessibilityRole="button"
+          accessibilityState={{ disabled: save.isPending }}
+          disabled={save.isPending}
           onPress={() => save.mutate({ status: done ? 'todo' : 'completed' })}
           android_ripple={{ color: colors.primaryContainer }}
           style={[
@@ -204,7 +221,7 @@ export default function TaskScreen() {
         </Pressable>
 
         <SectionLabel>Due</SectionLabel>
-        <View style={styles.chips}>
+        <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Due">
           {quickDates.map((option) => (
             <Chip
               key={option.label}
@@ -235,7 +252,7 @@ export default function TaskScreen() {
         ) : null}
 
         <SectionLabel>Priority</SectionLabel>
-        <View style={styles.chips}>
+        <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Priority">
           {PRIORITIES.map((option) => (
             <Chip
               key={option.value}
@@ -247,7 +264,7 @@ export default function TaskScreen() {
         </View>
 
         <SectionLabel>Project</SectionLabel>
-        <View style={styles.chips}>
+        <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Project">
           <Chip
             label="Inbox"
             selected={!task.project_id}
@@ -277,6 +294,9 @@ export default function TaskScreen() {
         <Pressable
           onPress={confirmDelete}
           accessibilityRole="button"
+          accessibilityState={{ busy: remove.isPending }}
+          disabled={remove.isPending}
+          android_ripple={{ color: colors.surfaceContainerHigh }}
           style={[styles.delete, styles.pad]}
         >
           <Icon name="delete" color={colors.error} size={20} />
@@ -300,7 +320,7 @@ function Chip({
   return (
     <Pressable
       accessibilityRole="radio"
-      accessibilityState={{ selected }}
+      accessibilityState={{ checked: selected }}
       onPress={onPress}
       android_ripple={{ color: colors.surfaceContainerHigh }}
       style={[
@@ -315,8 +335,10 @@ function Chip({
     >
       {selected ? <Icon name="check" color={colors.onPrimaryContainer} size={18} /> : null}
       <Text
+        numberOfLines={1}
         style={[
           type.supportStrong,
+          styles.chipText,
           { color: selected ? colors.onPrimaryContainer : colors.onSurface },
         ]}
       >
@@ -329,6 +351,7 @@ function Chip({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { paddingHorizontal: gutter },
+  error: { paddingTop: space.sm, paddingBottom: space.xs },
   dueLine: { paddingTop: space.sm },
   headerButton: {
     minHeight: 48,
@@ -370,7 +393,9 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: 1,
     overflow: 'hidden',
+    maxWidth: '100%',
   },
+  chipText: { flexShrink: 1 },
   delete: {
     flexDirection: 'row',
     alignItems: 'center',

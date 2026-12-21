@@ -4,9 +4,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { describeError, type Task } from '@/api/client'
+import type { Task } from '@/api/client'
 import { CaptureButton } from '@/components/CaptureButton'
-import { Icon } from '@/components/Icon'
+import { SectionLabel } from '@/components/ListRow'
+import { Failure, Loading } from '@/components/States'
+import { TabHeader } from '@/components/TabHeader'
 import { TaskRow } from '@/components/TaskRow'
 import { gutter, space, type, useColors } from '@/theme'
 import {
@@ -78,7 +80,10 @@ export default function TodayScreen() {
   const due = agenda.due.filter((task) => !focusIds.has(task.id))
   const overdue = agenda.overdue.filter((task) => !focusIds.has(task.id))
   const loading = tasks.isPending || plan.isPending || events.isPending
-  const failure = tasks.error ?? plan.error ?? events.error
+  // A query that failed with nothing cached leaves a hole in the day, so say so instead of
+  // showing an empty Focus or Next that is not true.
+  const failure =
+    (!tasks.data && tasks.error) || (!plan.data && plan.error) || (!events.data && events.error)
   const refreshing = tasks.isRefetching || plan.isRefetching || events.isRefetching
 
   const refresh = () => {
@@ -99,55 +104,27 @@ export default function TodayScreen() {
           />
         }
       >
-        <View
-          style={[
-            styles.shell,
-            { backgroundColor: colors.shell, paddingTop: insets.top + space.sm },
-          ]}
+        <TabHeader
+          title="Today"
+          subtitle={today.toLocaleDateString(undefined, {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+          })}
+          action={{ icon: 'search', label: 'Search', onPress: () => router.push('/search') }}
         >
-          <View style={styles.titleRow}>
-            <View>
-              <Text accessibilityRole="header" style={[type.title, { color: colors.onShell }]}>
-                Today
-              </Text>
-              <Text style={[type.supportStrong, { color: colors.tideLine }]}>
-                {today.toLocaleDateString(undefined, {
-                  weekday: 'long',
-                  day: 'numeric',
-                  month: 'long',
-                })}
-              </Text>
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Search"
-              onPress={() => router.push('/search')}
-              android_ripple={{ color: 'rgba(255,255,255,0.16)', borderless: true, radius: 24 }}
-              style={styles.iconButton}
-            >
-              <Icon name="search" color={colors.onShell} />
-            </Pressable>
+          <View style={styles.chart}>
+            <TideChart tide={tide} now={now} />
           </View>
-          <TideChart tide={tide} now={now} />
-        </View>
+        </TabHeader>
 
-        {failure && !tasks.data ? (
-          <View style={styles.message}>
-            <Text style={[type.body, { color: colors.onSurface }]}>{describeError(failure)}</Text>
-            <Pressable onPress={refresh} style={styles.textButton} accessibilityRole="button">
-              <Text style={[type.supportStrong, { color: colors.primary }]}>Try again</Text>
-            </Pressable>
-          </View>
+        {failure ? (
+          <Failure error={failure} onRetry={refresh} />
         ) : loading ? (
-          <View style={styles.message}>
-            <Text style={[type.support, { color: colors.onSurfaceVariant }]}>
-              Loading your day…
-            </Text>
-          </View>
+          <Loading label="Loading your day…" />
         ) : (
           <>
-            <Section
-              title="Focus"
+            <SectionLabel
               detail={
                 focus.length
                   ? `${focus.filter((t) => t.status === 'completed').length} of ${focus.length} done`
@@ -158,36 +135,36 @@ export default function TodayScreen() {
                 onPress: () => router.push('/focus'),
               }}
             >
-              {focus.length ? (
-                focus.map((task) => (
-                  <TaskRow
-                    key={task.id}
-                    task={task}
-                    onToggle={onToggle}
-                    trailing={dueLabel(task)}
-                    trailingTone={isLate(task, now) ? 'warn' : 'plain'}
-                  />
-                ))
-              ) : (
-                <Empty text="Pick up to three tasks that would make today count." />
-              )}
-            </Section>
+              Focus
+            </SectionLabel>
+            {focus.length ? (
+              focus.map((task) => (
+                <TaskRow
+                  key={task.id}
+                  task={task}
+                  onToggle={onToggle}
+                  trailing={dueLabel(task)}
+                  trailingTone={isLate(task, now) ? 'warn' : 'plain'}
+                />
+              ))
+            ) : (
+              <Empty text="Pick up to three tasks that would make today count." />
+            )}
 
-            <Section
-              title="Next"
-              detail={agenda.next.length ? `${agenda.next.length} left` : undefined}
-            >
-              {agenda.next.length ? (
-                agenda.next.map((item) => (
-                  <AgendaRow key={item.id} item={item} now={now} onToggle={onToggle} />
-                ))
-              ) : (
-                <Empty text="Nothing else is booked today." />
-              )}
-            </Section>
+            <SectionLabel detail={agenda.next.length ? `${agenda.next.length} left` : undefined}>
+              Next
+            </SectionLabel>
+            {agenda.next.length ? (
+              agenda.next.map((item) => (
+                <AgendaRow key={item.id} item={item} now={now} onToggle={onToggle} />
+              ))
+            ) : (
+              <Empty text="Nothing else is booked today." />
+            )}
 
             {due.length ? (
-              <Section title="Due today">
+              <>
+                <SectionLabel>Due today</SectionLabel>
                 {due.map((task) => (
                   <TaskRow
                     key={task.id}
@@ -197,11 +174,12 @@ export default function TodayScreen() {
                     trailingTone={isLate(task, now) ? 'warn' : 'plain'}
                   />
                 ))}
-              </Section>
+              </>
             ) : null}
 
             {overdue.length ? (
-              <Section title="Overdue" detail={String(overdue.length)}>
+              <>
+                <SectionLabel detail={String(overdue.length)}>Overdue</SectionLabel>
                 {overdue.map((task) => (
                   <TaskRow
                     key={task.id}
@@ -211,47 +189,12 @@ export default function TodayScreen() {
                     trailingTone="warn"
                   />
                 ))}
-              </Section>
+              </>
             ) : null}
           </>
         )}
       </ScrollView>
       <CaptureButton />
-    </View>
-  )
-}
-
-function Section({
-  title,
-  detail,
-  action,
-  children,
-}: {
-  title: string
-  detail?: string
-  action?: { label: string; onPress: () => void }
-  children: React.ReactNode
-}) {
-  const colors = useColors()
-  return (
-    <View style={styles.section}>
-      <View style={styles.sectionHead}>
-        <Text accessibilityRole="header" style={[type.label, { color: colors.onSurfaceVariant }]}>
-          {title}
-          {detail ? <Text style={{ fontWeight: '400' }}>{`  ·  ${detail}`}</Text> : null}
-        </Text>
-        {action ? (
-          <Pressable
-            onPress={action.onPress}
-            accessibilityRole="button"
-            style={styles.textButton}
-            hitSlop={8}
-          >
-            <Text style={[type.supportStrong, { color: colors.primary }]}>{action.label}</Text>
-          </Pressable>
-        ) : null}
-      </View>
-      {children}
     </View>
   )
 }
@@ -300,6 +243,7 @@ function AgendaRow({
       android_ripple={{ color: colors.surfaceContainerHigh }}
       style={[styles.eventRow, { borderBottomColor: colors.outline }]}
       accessibilityRole="button"
+      accessibilityHint="Opens the event"
     >
       <Text style={[type.time, styles.eventTime, { color: live ? colors.buoy : colors.primary }]}>
         {live ? 'Now' : formatTime(item.start)}
@@ -318,36 +262,12 @@ function AgendaRow({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  shell: { paddingHorizontal: gutter, paddingBottom: space.sm },
-  titleRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    minHeight: 56,
-    marginBottom: space.md,
-  },
-  iconButton: {
-    width: 48,
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: -12,
-  },
-  section: { marginTop: space.xl },
-  sectionHead: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: gutter,
-    minHeight: 32,
-  },
-  textButton: { minHeight: 48, justifyContent: 'center', paddingHorizontal: space.xs },
+  chart: { marginTop: space.md },
   empty: {
     paddingHorizontal: gutter,
     paddingVertical: space.lg,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  message: { padding: gutter, gap: space.sm },
   // The time column shares the checkbox column, so every title starts on one line.
   eventRow: {
     flexDirection: 'row',
