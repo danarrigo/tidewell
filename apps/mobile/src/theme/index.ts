@@ -12,7 +12,7 @@ const light = {
   onSurface: '#13303F',
   onSurfaceVariant: '#4F6873',
   outline: '#CBD9DB',
-  outlineStrong: '#8FA8AE',
+  outlineStrong: '#738D94',
   primary: '#1F5D73',
   onPrimary: '#FFFFFF',
   primaryContainer: '#C6DDE0',
