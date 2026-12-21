@@ -20,7 +20,7 @@ for (const scheme of ['light', 'dark']) {
   for (const [name, path] of routes) {
     try {
       await page.goto(base + path, { timeout: 180000 })
-      await page.waitForLoadState('networkidle').catch(() => {})
+      await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {})
       await page.waitForTimeout(2500)
       await page.screenshot({ path: `${out}/${scheme}/${name}.png`, fullPage: true })
     } catch (e) { console.log('mobile shot failed', name, String(e).slice(0, 200)) }

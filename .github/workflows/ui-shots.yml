@@ -60,7 +60,7 @@ jobs:
         run: |
           cp -r ../../.shots/shots ./shots
           cp ../../.shots/playwright.shots.config.ts .
-          npx playwright test --config playwright.shots.config.ts || true
+          timeout 1800 npx playwright test --config playwright.shots.config.ts || true
       - name: Mobile (react-native-web) screenshots
         continue-on-error: true
         run: |
@@ -70,7 +70,7 @@ jobs:
           (CI=1 EXPO_PUBLIC_API_URL=http://127.0.0.1:3000 npx expo start --web --port 8082 > /tmp/expo2.log 2>&1 &)
           for attempt in {1..240}; do curl --fail --silent http://127.0.0.1:8081/ > /dev/null && break; sleep 1; done
           curl --silent http://127.0.0.1:8081/ > /dev/null
-          cd ../.. && cp .shots/mobile-shots.mjs apps/web/mobile-shots.mjs && cd apps/web && node mobile-shots.mjs
+          cd ../.. && cp .shots/mobile-shots.mjs apps/web/mobile-shots.mjs && cd apps/web && timeout 900 node mobile-shots.mjs
       - if: always()
         run: tail -50 /tmp/expo.log || true; tail -30 /tmp/tidewell-api.log || true
       - if: always()

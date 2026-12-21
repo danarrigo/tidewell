@@ -6,12 +6,12 @@ const outDir = process.env.SHOTS_OUT!
 mkdirSync(outDir, { recursive: true })
 
 async function settle(page: Page) {
-  await page.waitForLoadState('networkidle').catch(() => {})
-  await page.waitForTimeout(700)
+  await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {})
+  await page.waitForTimeout(800)
 }
 async function shot(page: Page, name: string, full = true) {
   const project = test.info().project.name
-  await page.screenshot({ path: `${outDir}/web/${project}/${name}.png`, fullPage: full })
+  await page.screenshot({ path: `${outDir}/web/${project}/${name}.png`, fullPage: full, timeout: 20_000 }).catch((e) => console.log('screenshot failed', name, String(e).slice(0, 120)))
 }
 async function asUser(page: Page, userId: string) {
   await page.addInitScript((id) => localStorage.setItem('tidewell.development-user-id', id), userId)

@@ -3,9 +3,10 @@ export default defineConfig({
   testDir: './shots',
   fullyParallel: false,
   workers: 1,
-  timeout: 1_200_000,
+  timeout: 900_000,
+  globalTimeout: 2_400_000,
   reporter: 'list',
-  use: { baseURL: 'http://127.0.0.1:5173', timezoneId: 'Asia/Jakarta', locale: 'en-US' },
+  use: { navigationTimeout: 30_000, actionTimeout: 8_000, baseURL: 'http://127.0.0.1:5173', timezoneId: 'Asia/Jakarta', locale: 'en-US' },
   projects: [
     { name: 'desktop-light', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, colorScheme: 'light' } },
     { name: 'desktop-dark', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, colorScheme: 'dark' } },
