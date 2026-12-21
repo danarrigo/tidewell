@@ -1,0 +1,81 @@
+name: UI screenshots (temporary)
+
+on:
+  push:
+    branches: ['shots/**']
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: tidewell
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d tidewell"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/tidewell
+      APP_ENV: development
+      ALLOW_INSECURE_DEV_AUTH: "true"
+      GROUPS_ENABLED: "true"
+      SHOTS_SEED: /tmp/seed.json
+      SHOTS_OUT: /tmp/shots
+      SHOTS_USER: 0193f3a0-0000-7000-8000-00000000d0d0
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+        working-directory: apps/web
+      - name: Start API
+        run: |
+          cargo run -p tidewell-api --bin tidewell-api > /tmp/tidewell-api.log 2>&1 &
+          for attempt in {1..400}; do
+            if curl --fail --silent http://127.0.0.1:3000/ready; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/tidewell-api.log; exit 1
+      - run: node .shots/seed.mjs http://127.0.0.1:3000 "$SHOTS_USER" "$SHOTS_SEED"
+      - name: Web screenshots
+        working-directory: apps/web
+        run: |
+          cp -r ../../.shots/shots ./shots
+          cp ../../.shots/playwright.shots.config.ts .
+          npx playwright test --config playwright.shots.config.ts || true
+      - name: Mobile (react-native-web) screenshots
+        continue-on-error: true
+        run: |
+          cd apps/mobile && npm ci
+          sed -i 's/void SecureStore.getItemAsync(TOKEN_KEY).then(/void SecureStore.getItemAsync(TOKEN_KEY).catch(() => null).then(/' src/auth/session.tsx
+          (CI=1 EXPO_PUBLIC_API_URL=http://127.0.0.1:3000 EXPO_PUBLIC_DEV_USER_ID=$SHOTS_USER npx expo start --web --port 8081 > /tmp/expo.log 2>&1 &)
+          (CI=1 EXPO_PUBLIC_API_URL=http://127.0.0.1:3000 npx expo start --web --port 8082 > /tmp/expo2.log 2>&1 &)
+          for attempt in {1..240}; do curl --fail --silent http://127.0.0.1:8081/ > /dev/null && break; sleep 1; done
+          curl --silent http://127.0.0.1:8081/ > /dev/null
+          cd ../.. && cp .shots/mobile-shots.mjs apps/web/mobile-shots.mjs && cd apps/web && node mobile-shots.mjs
+      - if: always()
+        run: tail -50 /tmp/expo.log || true; tail -30 /tmp/tidewell-api.log || true
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ui-shots
+          path: /tmp/shots
+          retention-days: 3
