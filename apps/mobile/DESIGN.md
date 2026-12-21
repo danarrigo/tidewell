@@ -206,6 +206,7 @@ Tailwind slate, the same values the web uses. `useColors()` in `src/theme/index.
 - **Primary** (slate-900 light, white dark): filled buttons (Save, Complete), the FAB, checkbox fills, text buttons (Change, Choose, Try again), leading list icons, event start times.
 - **Primary container** (slate-100 / slate-800): the selected nav-bar pill, selected filter chips, ripples. Same as the web's selected nav item.
 - **Shell** (white / slate-950): the page header on every tab and the sign-in screen. It is the same colour as the surface and is separated by a hairline, as on the web.
+- **Brand** (set in `app.json`): the launcher icon is the web favicon's lowercase `t` in slate-900 on white (adaptive icon background `#FFFFFF`). The splash shows the same `t` in slate-900 on white, or white on slate-950 in dark mode.
 - **Surface / containers** (white, slate-50, slate-100; dark slate-950, 900, 800): screen backgrounds, nav bar, neutral chips, disabled buttons.
 - **Text** (slate-950 / slate-100) and **muted text** (slate-500 / slate-400): body text, then metadata, section labels and done-task titles.
 - **Outline** (slate-200 / slate-800) for hairline dividers and field borders; **outline strong** for unselected chip strokes (3:1 against the surface).
