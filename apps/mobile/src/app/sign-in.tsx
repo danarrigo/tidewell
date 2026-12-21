@@ -1,7 +1,15 @@
 import { Image } from 'expo-image'
 import * as WebBrowser from 'expo-web-browser'
 import { useState } from 'react'
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useColorScheme,
+  View,
+} from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useSession } from '@/auth/session'
@@ -11,6 +19,8 @@ import { gutter, space, type, useColors } from '@/theme'
 
 export default function SignInScreen() {
   const colors = useColors()
+  // Google's filled button on the light page, its outlined one on the dark page.
+  const scheme = useColorScheme()
   const insets = useSafeAreaInsets()
   const { signIn } = useSession()
   const [accepted, setAccepted] = useState(false)
@@ -77,7 +87,7 @@ export default function SignInScreen() {
           </Text>
         </Pressable>
 
-        {/* Plain on-shell text with an icon: buoy orange is kept for now and capture. */}
+        {/* Plain on-shell text with an icon, so the error reads in both themes. */}
         {error ? (
           <View style={styles.error}>
             <Icon name="error" color={colors.onShell} size={20} />
@@ -100,7 +110,11 @@ export default function SignInScreen() {
             style={{ opacity: accepted && !busy ? 1 : 0.45 }}
           >
             <Image
-              source={require('@/assets/images/sign-in-with-google-dark.png')}
+              source={
+                scheme === 'dark'
+                  ? require('@/assets/images/sign-in-with-google-light.png')
+                  : require('@/assets/images/sign-in-with-google-dark.png')
+              }
               style={styles.google}
               contentFit="contain"
             />

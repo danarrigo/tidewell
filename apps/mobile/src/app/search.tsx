@@ -52,7 +52,7 @@ export default function SearchScreen() {
         style={[
           type.body,
           styles.input,
-          { color: colors.onSurface, backgroundColor: colors.surfaceContainer },
+          { color: colors.onSurface, backgroundColor: colors.surface, borderColor: colors.outline },
         ]}
         accessibilityLabel="Search"
         autoCapitalize="none"
@@ -96,7 +96,8 @@ const styles = StyleSheet.create({
     marginHorizontal: gutter,
     marginBottom: space.sm,
     minHeight: 48,
-    borderRadius: 24,
+    borderRadius: 8,
+    borderWidth: 1,
     paddingHorizontal: space.xl,
   },
   hint: { paddingHorizontal: gutter, paddingTop: space.md },

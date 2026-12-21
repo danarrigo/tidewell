@@ -103,7 +103,7 @@ export default function CalendarScreen() {
                     month: 'long',
                   })}${current ? ', today' : ''}`}
                   onPress={() => setSelected(day)}
-                  android_ripple={{ color: 'rgba(255,255,255,0.16)' }}
+                  android_ripple={{ color: colors.surfaceContainerHigh }}
                   style={[styles.day, active && { backgroundColor: colors.onShell }]}
                 >
                   <Text
@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
   day: {
     flex: 1,
     minHeight: 56,
-    borderRadius: 16,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,

@@ -9,7 +9,7 @@ type IconName = Parameters<typeof Icon>[0]['name']
 
 type ShellAction = { icon: IconName; label: string; onPress: () => void }
 
-/** The navy chart-ink shell that tops every tab. */
+/** The page header that tops every tab: plain surface with a hairline, like the web app's header. */
 export function TabHeader({
   title,
   subtitle,
@@ -28,7 +28,14 @@ export function TabHeader({
   const insets = useSafeAreaInsets()
   return (
     <View
-      style={[styles.shell, { backgroundColor: colors.shell, paddingTop: insets.top + space.sm }]}
+      style={[
+        styles.shell,
+        {
+          backgroundColor: colors.shell,
+          borderBottomColor: colors.outline,
+          paddingTop: insets.top + space.sm,
+        },
+      ]}
     >
       <View style={styles.row}>
         <View style={styles.titles}>
@@ -40,7 +47,7 @@ export function TabHeader({
             {title}
           </Text>
           {subtitle ? (
-            <Text numberOfLines={1} style={[type.supportStrong, { color: colors.tideLine }]}>
+            <Text numberOfLines={1} style={[type.supportStrong, { color: colors.onShellMuted }]}>
               {subtitle}
             </Text>
           ) : null}
@@ -65,7 +72,7 @@ export function ShellIconButton({ icon, label, onPress }: ShellAction) {
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      android_ripple={{ color: 'rgba(255,255,255,0.16)', borderless: true, radius: 24 }}
+      android_ripple={{ color: colors.surfaceContainerHigh, borderless: true, radius: 24 }}
       style={styles.iconButton}
     >
       <Icon name={icon} color={colors.onShell} />
@@ -74,7 +81,11 @@ export function ShellIconButton({ icon, label, onPress }: ShellAction) {
 }
 
 const styles = StyleSheet.create({
-  shell: { paddingHorizontal: gutter, paddingBottom: space.md },
+  shell: {
+    paddingHorizontal: gutter,
+    paddingBottom: space.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 56 },
   titles: { flex: 1, paddingRight: space.sm },
   // The last glyph lines up with the gutter; its 48dp target reaches 12dp into it.

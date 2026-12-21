@@ -147,7 +147,7 @@ export default function CaptureScreen() {
           onChangeText={setText}
           placeholder="What needs doing?"
           placeholderTextColor={colors.onSurfaceVariant}
-          cursorColor={colors.buoy}
+          cursorColor={colors.onSurface}
           selectionColor={colors.primaryContainer}
           returnKeyType="done"
           submitBehavior="submit"
@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
     minHeight: 40,
     paddingHorizontal: space.xl,
     marginRight: space.md,
-    borderRadius: 20,
+    borderRadius: 8,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,

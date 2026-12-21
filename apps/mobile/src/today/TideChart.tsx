@@ -142,9 +142,8 @@ export function TideChart({ tide, now }: { tide: Tide; now: Date }) {
               textAnchor="end"
               fill={colors.onShellMuted}
               fontSize={10}
-              fontWeight="700"
-              fontFamily={type.label.fontFamily}
-              letterSpacing={0.8}
+              fontWeight="500"
+              letterSpacing={1.3}
             >
               FULL
             </SvgText>
@@ -171,8 +170,7 @@ export function TideChart({ tide, now }: { tide: Tide; now: Date }) {
                   fill={colors.tideOver}
                   fillOpacity={item.end > now ? 1 : 0.6}
                   fontSize={11}
-                  fontWeight="700"
-                  fontFamily={type.label.fontFamily}
+                  fontWeight="600"
                 >
                   {`+${formatDuration(minutesOf(item))}`}
                 </SvgText>

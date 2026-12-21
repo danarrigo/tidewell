@@ -175,7 +175,7 @@ export default function TaskScreen() {
           multiline
           placeholder="Task title"
           placeholderTextColor={colors.onSurfaceVariant}
-          cursorColor={colors.buoy}
+          cursorColor={colors.onSurface}
           selectionColor={colors.primaryContainer}
           style={[type.title, styles.title, { color: colors.onSurface }, done && styles.struck]}
           accessibilityLabel="Title"
@@ -189,7 +189,7 @@ export default function TaskScreen() {
             multiline
             placeholder="Add details"
             placeholderTextColor={colors.onSurfaceVariant}
-            cursorColor={colors.buoy}
+            cursorColor={colors.onSurface}
             selectionColor={colors.primaryContainer}
             style={[type.body, styles.descriptionInput, { color: colors.onSurface }]}
             accessibilityLabel="Details"
@@ -365,13 +365,13 @@ const styles = StyleSheet.create({
     paddingBottom: space.sm,
   },
   struck: { textDecorationLine: 'line-through' },
-  description: { marginHorizontal: gutter, borderWidth: 1, borderRadius: 12 },
+  description: { marginHorizontal: gutter, borderWidth: 1, borderRadius: 8 },
   descriptionInput: { padding: space.md, minHeight: 88 },
   complete: {
     marginHorizontal: gutter,
     marginTop: space.lg,
     minHeight: 48,
-    borderRadius: 24,
+    borderRadius: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

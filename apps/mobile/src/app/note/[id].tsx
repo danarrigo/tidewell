@@ -151,7 +151,7 @@ export default function NoteScreen() {
           onChangeText={setTitle}
           placeholder="Title"
           placeholderTextColor={colors.onSurfaceVariant}
-          cursorColor={colors.buoy}
+          cursorColor={colors.onSurface}
           selectionColor={colors.primaryContainer}
           style={[
             type.title,
@@ -168,7 +168,7 @@ export default function NoteScreen() {
           multiline
           placeholder="Write in Markdown"
           placeholderTextColor={colors.onSurfaceVariant}
-          cursorColor={colors.buoy}
+          cursorColor={colors.onSurface}
           selectionColor={colors.primaryContainer}
           style={[type.body, styles.body, { color: colors.onSurface }]}
           accessibilityLabel="Note"
