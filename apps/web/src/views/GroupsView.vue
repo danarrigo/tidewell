@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
+import { Copy, RefreshCw } from '@lucide/vue'
 import * as api from '../api/client'
 import type { GroupAction, GroupInviteReference, GroupMember, GroupSummary } from '../api/types'
 import GroupJoinPanel from '../components/GroupJoinPanel.vue'
@@ -17,6 +18,8 @@ const inviteKind = ref<'direct' | 'link' | 'code'>('direct')
 const inviteHandle = ref('')
 const inviteUses = ref(10)
 const issuedCredential = ref('')
+const copied = ref(false)
+let copiedTimer: ReturnType<typeof setTimeout> | undefined
 const reference = ref<GroupInviteReference | null>(null)
 const localError = ref('')
 const editing = ref<GroupSummary | null>(null)
@@ -27,6 +30,18 @@ const group = computed(() => groups.detail?.group)
 const owner = computed(() => group.value?.my_role === 'owner')
 const leader = computed(() => ['owner', 'leader'].includes(group.value?.my_role || ''))
 const locked = computed(() => !groups.canWrite || !!editing.value)
+const roleLabel = (role: string) => role.charAt(0).toUpperCase() + role.slice(1)
+const memberCount = (count: number) => `${count} ${count === 1 ? 'member' : 'members'}`
+const invitationLabel = (kind: string) =>
+  kind === 'direct'
+    ? 'Direct invitation'
+    : kind === 'link'
+      ? 'Invite link'
+      : kind === 'code'
+        ? 'Join code'
+        : kind
+const shortDate = (value: string) =>
+  new Date(value).toLocaleDateString(undefined, { dateStyle: 'medium' })
 let alive = true
 let generation = 0
 function scope() {
@@ -142,8 +157,14 @@ async function issue() {
 }
 async function copyCredential() {
   localError.value = ''
+  copied.value = false
+  clearTimeout(copiedTimer)
   try {
     await navigator.clipboard.writeText(issuedCredential.value)
+    copied.value = true
+    copiedTimer = setTimeout(() => {
+      copied.value = false
+    }, 3000)
   } catch {
     localError.value = 'Clipboard unavailable. Select and copy the credential manually.'
   }
@@ -233,6 +254,9 @@ async function reviewJoin(id: string, version: number, approve: boolean) {
   )
     await act({ kind: 'review_join', request_id: id, expected_request_version: version, approve })
 }
+watch(issuedCredential, () => {
+  copied.value = false
+})
 watch([name, timezone], () => {
   createAcknowledged.value = false
 })
@@ -258,6 +282,7 @@ watch(
   { flush: 'sync' },
 )
 onBeforeUnmount(() => {
+  clearTimeout(copiedTimer)
   alive = false
   generation++
 })
@@ -276,6 +301,11 @@ onBeforeUnmount(() => {
         :disabled="groups.loading || groups.busy"
         @click="groups.refresh"
       >
+        <RefreshCw
+          :size="14"
+          aria-hidden="true"
+          :class="{ 'animate-spin': groups.loading && groups.known }"
+        />
         {{ groups.loading ? 'Refreshing…' : 'Refresh groups' }}
       </button>
     </div>
@@ -293,7 +323,11 @@ onBeforeUnmount(() => {
     >
       {{ groups.message }}
     </p>
-    <p v-if="!groups.known && groups.loading" role="status" class="mt-8 text-sm">
+    <p
+      v-if="!groups.known && groups.loading"
+      role="status"
+      class="mt-8 text-sm text-slate-500 dark:text-slate-400"
+    >
       Checking group availability…
     </p>
     <p
@@ -303,69 +337,80 @@ onBeforeUnmount(() => {
       Groups are not available on this installation yet. Your personal workspace is unchanged.
     </p>
     <template v-else-if="groups.enabled">
-      <p class="mt-5 text-sm leading-6 text-slate-500 dark:text-slate-400">
-        Choose your
-        <RouterLink to="/settings" class="underline">@handle in Settings</RouterLink> before
-        creating or joining a group. Personal progress stays private unless you explicitly share it.
+      <p class="mt-5 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">
+        You need an
+        <RouterLink to="/settings#settings-handle" class="underline underline-offset-4"
+          >@handle in Settings</RouterLink
+        >
+        to create or join a group. Personal progress stays private unless you choose to share it.
       </p>
-      <div class="mt-8 grid min-w-0 gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
+      <div class="mt-8 grid min-w-0 gap-8 lg:grid-cols-[17rem_minmax(0,1fr)]">
         <aside class="min-w-0" aria-label="Your groups">
-          <h2 class="text-sm font-semibold">Your groups</h2>
+          <h2 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Your groups</h2>
           <p
             v-if="!groups.items.length && !groups.loading"
-            class="mt-3 text-sm text-slate-500 dark:text-slate-400"
+            class="mt-3 text-sm leading-6 text-slate-500 dark:text-slate-400"
           >
-            No groups yet. Create one or review an invitation.
+            No groups yet. Create one below, or join with a code or invitation link.
           </p>
-          <ul class="mt-3 space-y-2">
+          <ul class="mt-3 space-y-1.5">
             <li v-for="item in groups.items" :key="item.id" class="min-w-0">
-              <template v-if="item.deleted_at">
-                <div class="rounded-md border border-slate-200 p-3 dark:border-slate-800">
-                  <p class="break-words text-sm">{{ item.name }} - deleted</p>
-                  <p class="mt-1 text-xs text-slate-500">Undo requires unchanged membership.</p>
-                  <button
-                    type="button"
-                    class="secondary-button mt-3"
-                    :disabled="locked"
-                    @click="act({ kind: 'restore' }, item)"
-                  >
-                    Undo group deletion
-                  </button>
-                </div>
-              </template>
+              <div
+                v-if="item.deleted_at"
+                class="rounded-lg border border-dashed border-slate-300 p-3 dark:border-slate-700"
+              >
+                <p class="break-words text-sm font-medium text-slate-600 dark:text-slate-300">
+                  {{ item.name }}
+                </p>
+                <p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                  Deleted. Undo works only while membership is unchanged.
+                </p>
+                <button
+                  type="button"
+                  class="secondary-button mt-3"
+                  :disabled="locked"
+                  @click="act({ kind: 'restore' }, item)"
+                >
+                  Undo group deletion
+                </button>
+              </div>
               <button
                 v-else
-                class="w-full break-words rounded-md border px-3 py-3 text-left text-sm"
+                class="block w-full min-w-0 rounded-lg border px-3 py-2.5 text-left text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:opacity-60"
                 :class="
                   groups.selectedId === item.id
-                    ? 'border-slate-500 bg-slate-100 dark:bg-slate-900'
-                    : 'border-slate-200 dark:border-slate-800'
+                    ? 'border-slate-400 bg-slate-100 dark:border-slate-600 dark:bg-slate-900'
+                    : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-800 dark:hover:border-slate-700 dark:hover:bg-slate-900/60'
                 "
                 :disabled="groups.loading || groups.busy || !!editing"
                 type="button"
                 :aria-pressed="groups.selectedId === item.id"
                 @click="selectGroup(item.id)"
               >
-                {{ item.name
-                }}<span class="mt-1 block text-xs text-slate-500 dark:text-slate-400"
-                  >{{ item.my_role }} · {{ item.member_count }} members</span
+                <span
+                  class="block break-words font-medium text-slate-900 [overflow-wrap:anywhere] dark:text-slate-100"
+                  >{{ item.name }}</span
+                ><span class="mt-0.5 block text-xs text-slate-500 dark:text-slate-400"
+                  >{{ roleLabel(item.my_role) }} · {{ memberCount(item.member_count) }}</span
                 >
               </button>
             </li>
           </ul>
           <details
             :open="!groups.items.length"
-            class="mt-8 border-t border-slate-200 pt-2 dark:border-slate-800"
+            class="mt-6 border-t border-slate-200 pt-2 dark:border-slate-800"
           >
-            <summary class="cursor-pointer py-3 text-sm font-semibold outline-offset-4">
+            <summary
+              class="cursor-pointer py-3 text-sm font-semibold text-slate-900 outline-offset-4 dark:text-slate-100"
+            >
               Create a group
             </summary>
-            <form class="mt-3" aria-label="Create group" @submit.prevent="create">
+            <form class="mt-2" aria-label="Create group" @submit.prevent="create">
               <label class="field-label" for="group-name">Group name</label
               ><input
                 id="group-name"
                 v-model="name"
-                class="field-input mt-2"
+                class="field-input"
                 maxlength="120"
                 required
                 :disabled="locked"
@@ -374,21 +419,28 @@ onBeforeUnmount(() => {
               ><input
                 id="group-timezone"
                 v-model="timezone"
-                class="field-input mt-2"
+                class="field-input"
                 maxlength="64"
                 required
                 :disabled="locked"
+                aria-describedby="group-timezone-help"
               />
+              <p
+                id="group-timezone-help"
+                class="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400"
+              >
+                IANA name, for example Asia/Jakarta. Used for shared deadlines.
+              </p>
               <p class="mt-3 text-xs leading-5 text-slate-500 dark:text-slate-400">
                 Members see your display name, @handle and role, not your email or personal content.
-                Link/code joining requires leader approval by default. You can own up to 5 groups
+                Joining by link or code needs leader approval by default. You can own up to 5 groups
                 and join up to 20.
               </p>
               <label class="mt-4 flex items-start gap-3 text-sm leading-6"
                 ><input
                   v-model="createAcknowledged"
                   type="checkbox"
-                  class="mt-1.5 shrink-0"
+                  class="mt-1 size-4 shrink-0 accent-slate-900 dark:accent-slate-200"
                   :disabled="locked"
                 /><span
                   >I agree that group members can see my display name, @handle and role. Personal
@@ -405,36 +457,40 @@ onBeforeUnmount(() => {
             </form>
           </details>
         </aside>
-        <div class="min-w-0 space-y-8">
+        <div class="min-w-0 space-y-6">
           <section
             v-if="editing && !group"
-            class="rounded-md border border-slate-200 p-5 dark:border-slate-800"
+            class="rounded-lg border border-amber-300 p-5 dark:border-amber-800"
             aria-label="Unsaved group draft"
           >
             <h2 class="text-sm font-semibold">Unsaved group draft</h2>
-            <p class="mt-3 text-sm">
+            <p class="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
               The group is no longer available. Your draft is kept here for copying; it cannot be
               saved.
             </p>
             <label class="field-label mt-4" for="orphaned-group-name">Draft name</label
-            ><input
-              id="orphaned-group-name"
-              :value="editName"
-              class="field-input mt-2"
-              readonly
-            /><label class="field-label mt-4" for="orphaned-group-timezone">Draft timezone</label
+            ><input id="orphaned-group-name" :value="editName" class="field-input" readonly /><label
+              class="field-label mt-4"
+              for="orphaned-group-timezone"
+              >Draft timezone</label
             ><input
               id="orphaned-group-timezone"
               :value="editTimezone"
-              class="field-input mt-2"
+              class="field-input"
               readonly
             /><button class="secondary-button mt-4" type="button" @click="editing = null">
               Discard draft
             </button>
           </section>
+          <p
+            v-if="!groups.detail && !editing && groups.items.some((item) => !item.deleted_at)"
+            class="rounded-lg border border-dashed border-slate-300 p-5 text-sm leading-6 text-slate-500 dark:border-slate-700 dark:text-slate-400"
+          >
+            Select a group to see its members, invitations and assignments.
+          </p>
           <section
             v-if="groups.detail && group"
-            class="min-w-0 rounded-md border border-slate-200 p-5 dark:border-slate-800"
+            class="min-w-0 rounded-lg border border-slate-200 p-5 sm:p-6 dark:border-slate-800"
             aria-labelledby="selected-group-heading"
           >
             <div class="flex flex-wrap items-start justify-between gap-3">
@@ -443,69 +499,81 @@ onBeforeUnmount(() => {
                   id="selected-group-heading"
                   ref="selectedHeading"
                   tabindex="-1"
-                  class="scroll-mt-20 break-words text-lg font-semibold outline-none"
+                  class="scroll-mt-20 break-words text-lg font-semibold text-slate-950 outline-none [overflow-wrap:anywhere] dark:text-white"
                 >
                   {{ group.name }}
                 </h2>
                 <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                  {{ group.timezone }} · {{ group.my_role }} · {{ group.member_count }} members
+                  {{ roleLabel(group.my_role) }} · {{ memberCount(group.member_count) }} ·
+                  {{ group.timezone }}
                 </p>
               </div>
-              <button
-                v-if="owner && !editing"
-                class="secondary-button"
-                type="button"
-                :disabled="locked"
-                @click="beginEdit"
-              >
-                Edit group
-              </button>
+              <div v-if="!editing" class="flex flex-wrap gap-2">
+                <RouterLink
+                  v-if="!groups.busy"
+                  :to="{ name: 'group-assignments', params: { groupId: group.id } }"
+                  class="primary-button"
+                  >View assignments</RouterLink
+                >
+                <button
+                  v-if="owner"
+                  class="secondary-button"
+                  type="button"
+                  :disabled="locked"
+                  @click="beginEdit"
+                >
+                  Edit group
+                </button>
+              </div>
             </div>
-            <RouterLink
-              v-if="!editing && !groups.busy"
-              :to="{ name: 'group-assignments', params: { groupId: group.id } }"
-              class="secondary-button mt-4 inline-flex"
-              >View assignments</RouterLink
-            >
             <form
               v-if="editing"
-              class="mt-5 border-t border-slate-200 pt-4 dark:border-slate-800"
+              class="mt-5 border-t border-slate-200 pt-5 dark:border-slate-800"
               aria-label="Edit group"
               @submit.prevent="saveEdit"
             >
-              <label class="field-label" for="edit-group-name">Group name</label
-              ><input
-                id="edit-group-name"
-                v-model="editName"
-                class="field-input mt-2"
-                maxlength="120"
-                required
-                :disabled="groups.busy"
-              />
-              <label class="field-label mt-4" for="edit-group-timezone">Group timezone</label
-              ><input
-                id="edit-group-timezone"
-                v-model="editTimezone"
-                class="field-input mt-2"
-                maxlength="64"
-                required
-                :disabled="groups.busy"
-              />
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div class="min-w-0">
+                  <label class="field-label" for="edit-group-name">Group name</label
+                  ><input
+                    id="edit-group-name"
+                    v-model="editName"
+                    class="field-input"
+                    maxlength="120"
+                    required
+                    :disabled="groups.busy"
+                  />
+                </div>
+                <div class="min-w-0">
+                  <label class="field-label" for="edit-group-timezone">Group timezone</label
+                  ><input
+                    id="edit-group-timezone"
+                    v-model="editTimezone"
+                    class="field-input"
+                    maxlength="64"
+                    required
+                    :disabled="groups.busy"
+                  />
+                </div>
+              </div>
               <label class="mt-4 flex items-start gap-3 text-sm leading-6"
                 ><input
                   v-model="editApproval"
                   type="checkbox"
-                  class="mt-1.5 shrink-0"
+                  class="mt-1 size-4 shrink-0 accent-slate-900 dark:accent-slate-200"
                   :disabled="groups.busy"
                 /><span
                   >Require leader approval for link/code joins. When off, anyone with a valid
                   invitation can confirm membership.</span
                 ></label
               >
-              <p v-if="!owner" class="mt-3 text-sm">
+              <p v-if="!owner" class="mt-3 text-sm text-amber-800 dark:text-amber-300">
                 You no longer own this group. Copy your draft before closing it.
               </p>
-              <div v-if="editing.version !== group.version" class="mt-4 text-sm leading-6">
+              <div
+                v-if="editing.version !== group.version"
+                class="mt-4 rounded-lg border border-amber-300 p-4 text-sm leading-6 dark:border-amber-800"
+              >
                 <p>
                   Latest values: {{ group.name }}, {{ group.timezone }},
                   {{
@@ -521,7 +589,7 @@ onBeforeUnmount(() => {
                   Review and apply draft to latest version
                 </button>
               </div>
-              <div class="mt-4 flex flex-wrap gap-3">
+              <div class="mt-5 flex flex-wrap gap-2">
                 <button
                   class="primary-button"
                   type="submit"
@@ -540,7 +608,7 @@ onBeforeUnmount(() => {
             </form>
             <div
               v-if="groups.detail.ownership_offer"
-              class="mt-5 rounded-md border border-amber-300 p-4 text-sm dark:border-amber-800"
+              class="mt-5 rounded-lg border border-amber-300 p-4 text-sm leading-6 dark:border-amber-800"
             >
               <template
                 v-if="groups.detail.ownership_offer.to_membership_id === group.my_membership_id"
@@ -571,56 +639,80 @@ onBeforeUnmount(() => {
                 </button></template
               >
             </div>
-            <h3 class="mt-6 text-sm font-semibold">Members</h3>
-            <ul class="mt-3 divide-y divide-slate-200 dark:divide-slate-800">
-              <li
-                v-for="person in groups.detail.members"
-                :key="person.id"
-                class="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3"
-              >
-                <div class="min-w-0">
-                  <p class="break-words text-sm font-medium">
-                    {{ person.display_name || '@' + person.handle }}
-                  </p>
-                  <p class="break-all text-xs text-slate-500 dark:text-slate-400">
-                    @{{ person.handle }} · {{ person.role }}
-                  </p>
-                </div>
-                <div v-if="owner && person.user_id !== group.owner_id" class="flex flex-wrap gap-2">
-                  <button
-                    class="secondary-button"
-                    type="button"
-                    :disabled="locked"
-                    @click="memberAction(person, 'role')"
+
+            <div class="mt-6 border-t border-slate-200 pt-5 dark:border-slate-800">
+              <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                Members
+                <span class="font-normal text-slate-500 dark:text-slate-400"
+                  >({{ groups.detail.members.length }})</span
+                >
+              </h3>
+              <ul class="mt-2 divide-y divide-slate-200 dark:divide-slate-800">
+                <li
+                  v-for="person in groups.detail.members"
+                  :key="person.id"
+                  class="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3"
+                >
+                  <div class="min-w-0">
+                    <p class="flex flex-wrap items-center gap-2 text-sm">
+                      <span
+                        class="break-words font-medium text-slate-900 [overflow-wrap:anywhere] dark:text-slate-100"
+                        >{{ person.display_name || '@' + person.handle }}</span
+                      >
+                      <span
+                        class="inline-flex items-center rounded-full border border-slate-200 px-2 py-0.5 text-xs font-medium text-slate-600 dark:border-slate-700 dark:text-slate-400"
+                        >{{ roleLabel(person.role) }}</span
+                      >
+                    </p>
+                    <p class="mt-0.5 break-all text-xs text-slate-500 dark:text-slate-400">
+                      @{{ person.handle }}
+                    </p>
+                  </div>
+                  <div
+                    v-if="owner && person.user_id !== group.owner_id"
+                    class="flex flex-wrap gap-2"
                   >
-                    {{ person.role === 'leader' ? 'Make member' : 'Make leader' }}</button
-                  ><button
-                    class="secondary-button"
-                    type="button"
-                    :disabled="locked"
-                    @click="memberAction(person, 'offer')"
-                  >
-                    Offer ownership</button
-                  ><button
-                    class="secondary-button"
-                    type="button"
-                    :disabled="locked"
-                    @click="memberAction(person, 'remove')"
-                  >
-                    Remove
-                  </button>
-                </div>
-              </li>
-            </ul>
-            <div v-if="owner && groups.detail.removed_members.length" class="mt-5">
-              <h3 class="text-sm font-semibold">Removed members</h3>
-              <ul>
+                    <button
+                      class="secondary-button"
+                      type="button"
+                      :disabled="locked"
+                      @click="memberAction(person, 'role')"
+                    >
+                      {{ person.role === 'leader' ? 'Make member' : 'Make leader' }}</button
+                    ><button
+                      class="secondary-button"
+                      type="button"
+                      :disabled="locked"
+                      @click="memberAction(person, 'offer')"
+                    >
+                      Offer ownership</button
+                    ><button
+                      class="secondary-button text-rose-700 dark:text-rose-400"
+                      type="button"
+                      :disabled="locked"
+                      @click="memberAction(person, 'remove')"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </li>
+              </ul>
+            </div>
+            <div
+              v-if="owner && groups.detail.removed_members.length"
+              class="mt-4 border-t border-slate-200 pt-5 dark:border-slate-800"
+            >
+              <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                Removed members
+              </h3>
+              <ul class="mt-2 divide-y divide-slate-200 dark:divide-slate-800">
                 <li
                   v-for="person in groups.detail.removed_members"
                   :key="person.id"
-                  class="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm"
+                  class="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
                 >
-                  <span class="break-all">@{{ person.handle }}</span
+                  <span class="break-all text-slate-600 dark:text-slate-300"
+                    >@{{ person.handle }}</span
                   ><button
                     class="secondary-button"
                     type="button"
@@ -632,44 +724,52 @@ onBeforeUnmount(() => {
                 </li>
               </ul>
             </div>
-            <div v-if="leader" class="mt-6 border-t border-slate-200 pt-5 dark:border-slate-800">
-              <h3 class="text-sm font-semibold">Invite members</h3>
-              <form class="mt-4" aria-label="Invite group members" @submit.prevent="issue">
-                <label class="field-label" for="group-invite-kind">Invitation type</label
-                ><select
-                  id="group-invite-kind"
-                  v-model="inviteKind"
-                  class="field-input mt-2"
-                  :disabled="locked"
-                >
-                  <option value="direct">Invite by @handle</option>
-                  <option value="link">Invite link</option>
-                  <option value="code">Join code</option>
-                </select>
-                <template v-if="inviteKind === 'direct'"
-                  ><label class="field-label mt-4" for="group-invite-handle"
-                    >Recipient @handle</label
-                  ><input
-                    id="group-invite-handle"
-                    v-model="inviteHandle"
-                    class="field-input mt-2"
-                    maxlength="31"
-                    required
-                    autocomplete="off"
-                    :disabled="locked"
-                /></template>
-                <template v-else
-                  ><label class="field-label mt-4" for="group-invite-uses">Maximum joins</label
-                  ><input
-                    id="group-invite-uses"
-                    v-model.number="inviteUses"
-                    type="number"
-                    min="1"
-                    max="100"
-                    required
-                    class="field-input mt-2"
-                    :disabled="locked"
-                /></template>
+            <div v-if="leader" class="mt-4 border-t border-slate-200 pt-5 dark:border-slate-800">
+              <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                Invite members
+              </h3>
+              <form class="mt-3" aria-label="Invite group members" @submit.prevent="issue">
+                <div class="grid gap-4 sm:grid-cols-2">
+                  <div class="min-w-0">
+                    <label class="field-label" for="group-invite-kind">Invitation type</label
+                    ><select
+                      id="group-invite-kind"
+                      v-model="inviteKind"
+                      class="field-input"
+                      :disabled="locked"
+                    >
+                      <option value="direct">Invite by @handle</option>
+                      <option value="link">Invite link</option>
+                      <option value="code">Join code</option>
+                    </select>
+                  </div>
+                  <div v-if="inviteKind === 'direct'" class="min-w-0">
+                    <label class="field-label" for="group-invite-handle">Recipient @handle</label
+                    ><input
+                      id="group-invite-handle"
+                      v-model="inviteHandle"
+                      class="field-input"
+                      maxlength="31"
+                      required
+                      autocomplete="off"
+                      placeholder="@classmate"
+                      :disabled="locked"
+                    />
+                  </div>
+                  <div v-else class="min-w-0">
+                    <label class="field-label" for="group-invite-uses">Maximum joins</label
+                    ><input
+                      id="group-invite-uses"
+                      v-model.number="inviteUses"
+                      type="number"
+                      min="1"
+                      max="100"
+                      required
+                      class="field-input"
+                      :disabled="locked"
+                    />
+                  </div>
+                </div>
                 <p class="mt-3 text-xs leading-5 text-slate-500 dark:text-slate-400">
                   Invitations expire after 7 days and never grant leader privileges. Direct
                   recipients must accept;
@@ -689,45 +789,67 @@ onBeforeUnmount(() => {
                 ><textarea
                   id="issued-group-invitation"
                   :value="issuedCredential"
-                  class="field-input mt-2 break-all font-mono"
+                  class="field-input h-auto break-all py-2 font-mono"
                   readonly
                   rows="3"
-                /><button class="secondary-button mt-3" type="button" @click="copyCredential">
-                  Copy invitation
-                </button>
-              </div>
-              <ul class="mt-5 space-y-3">
-                <li
-                  v-for="invitation in groups.detail.invitations"
-                  :key="invitation.id"
-                  class="flex flex-wrap items-center justify-between gap-3 text-sm"
-                >
-                  <span
-                    >{{ invitation.kind
-                    }}{{
-                      invitation.recipient_handle ? ' for @' + invitation.recipient_handle : ''
-                    }}
-                    · {{ invitation.uses }}/{{ invitation.max_uses }} used</span
-                  ><button
-                    class="secondary-button"
-                    type="button"
-                    :disabled="locked"
-                    @click="revokeInvitation(invitation.id, invitation.version)"
-                  >
-                    Revoke invitation
+                />
+                <div class="mt-3 flex flex-wrap items-center gap-3">
+                  <button class="secondary-button" type="button" @click="copyCredential">
+                    <Copy :size="14" aria-hidden="true" /> Copy invitation
                   </button>
-                </li>
-              </ul>
+                  <span aria-live="polite" class="text-sm text-emerald-700 dark:text-emerald-400">{{
+                    copied ? 'Copied' : ''
+                  }}</span>
+                </div>
+              </div>
+              <template v-if="groups.detail.invitations.length">
+                <h4 class="mt-6 text-sm font-medium text-slate-900 dark:text-slate-100">
+                  Active invitations
+                </h4>
+                <ul class="mt-2 divide-y divide-slate-200 dark:divide-slate-800">
+                  <li
+                    v-for="invitation in groups.detail.invitations"
+                    :key="invitation.id"
+                    class="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
+                  >
+                    <div class="min-w-0">
+                      <p class="break-all text-slate-900 dark:text-slate-100">
+                        {{ invitationLabel(invitation.kind)
+                        }}{{
+                          invitation.recipient_handle ? ' for @' + invitation.recipient_handle : ''
+                        }}
+                      </p>
+                      <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                        {{ invitation.uses }}/{{ invitation.max_uses }} used · expires
+                        {{ shortDate(invitation.expires_at) }}
+                      </p>
+                    </div>
+                    <button
+                      class="secondary-button"
+                      type="button"
+                      :disabled="locked"
+                      @click="revokeInvitation(invitation.id, invitation.version)"
+                    >
+                      Revoke invitation
+                    </button>
+                  </li>
+                </ul>
+              </template>
               <div v-if="groups.detail.join_requests.length" class="mt-6">
-                <h3 class="text-sm font-semibold">Join requests</h3>
-                <ul>
+                <h4 class="text-sm font-medium text-slate-900 dark:text-slate-100">
+                  Join requests
+                  <span class="font-normal text-slate-500 dark:text-slate-400"
+                    >({{ groups.detail.join_requests.length }})</span
+                  >
+                </h4>
+                <ul class="mt-2 divide-y divide-slate-200 dark:divide-slate-800">
                   <li
                     v-for="request in groups.detail.join_requests"
                     :key="request.id"
-                    class="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm"
+                    class="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
                   >
                     <span class="break-all">@{{ request.handle }}</span>
-                    <div class="flex gap-2">
+                    <div class="flex flex-wrap gap-2">
                       <button
                         class="secondary-button"
                         type="button"
@@ -748,7 +870,16 @@ onBeforeUnmount(() => {
                 </ul>
               </div>
             </div>
-            <div class="mt-6 border-t border-slate-200 pt-5 dark:border-slate-800">
+            <div
+              class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5 dark:border-slate-800"
+            >
+              <p class="max-w-md text-xs leading-5 text-slate-500 dark:text-slate-400">
+                {{
+                  owner
+                    ? 'Deleting removes the group for everyone. Personal tasks and events are not affected.'
+                    : 'Leaving removes your group progress. Your personal content stays unchanged.'
+                }}
+              </p>
               <button
                 v-if="owner"
                 class="secondary-button text-rose-700 dark:text-rose-400"
@@ -759,7 +890,7 @@ onBeforeUnmount(() => {
                 Delete group</button
               ><button
                 v-else
-                class="secondary-button"
+                class="secondary-button text-rose-700 dark:text-rose-400"
                 type="button"
                 :disabled="locked"
                 @click="leave"
@@ -771,18 +902,23 @@ onBeforeUnmount(() => {
           <section
             v-if="groups.inbox.invitations.length || groups.inbox.requests.length"
             aria-labelledby="group-inbox-heading"
-            class="rounded-md border border-slate-200 p-5 dark:border-slate-800"
+            class="rounded-lg border border-slate-200 p-5 dark:border-slate-800"
           >
-            <h2 id="group-inbox-heading" class="text-sm font-semibold">
+            <h2
+              id="group-inbox-heading"
+              class="text-sm font-semibold text-slate-900 dark:text-slate-100"
+            >
               Your invitations and requests
             </h2>
-            <ul class="mt-4 space-y-4">
+            <ul class="mt-2 divide-y divide-slate-200 dark:divide-slate-800">
               <li
                 v-for="invitation in groups.inbox.invitations"
                 :key="invitation.id"
-                class="flex flex-wrap items-center justify-between gap-3"
+                class="flex flex-wrap items-center justify-between gap-3 py-3"
               >
-                <span class="min-w-0 break-words text-sm">{{ invitation.group_name }}</span>
+                <span class="min-w-0 break-words text-sm font-medium [overflow-wrap:anywhere]">{{
+                  invitation.group_name
+                }}</span>
                 <div class="flex flex-wrap gap-2">
                   <button
                     class="secondary-button"
@@ -801,15 +937,29 @@ onBeforeUnmount(() => {
                   </button>
                 </div>
               </li>
-              <li v-for="request in groups.inbox.requests" :key="request.id" class="text-sm">
-                <span class="break-words">{{ request.group_name }}</span
-                ><span class="ml-2 text-slate-500 dark:text-slate-400">{{
-                  request.state === 'pending'
-                    ? 'Awaiting approval'
-                    : request.state === 'denied'
-                      ? 'Request declined'
-                      : 'Invitation closed'
-                }}</span>
+              <li
+                v-for="request in groups.inbox.requests"
+                :key="request.id"
+                class="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
+              >
+                <span class="min-w-0 break-words font-medium [overflow-wrap:anywhere]">{{
+                  request.group_name
+                }}</span
+                ><span
+                  class="inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium"
+                  :class="
+                    request.state === 'pending'
+                      ? 'border-amber-300 text-amber-800 dark:border-amber-800 dark:text-amber-300'
+                      : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-400'
+                  "
+                  >{{
+                    request.state === 'pending'
+                      ? 'Awaiting approval'
+                      : request.state === 'denied'
+                        ? 'Request declined'
+                        : 'Invitation closed'
+                  }}</span
+                >
               </li>
             </ul>
           </section>

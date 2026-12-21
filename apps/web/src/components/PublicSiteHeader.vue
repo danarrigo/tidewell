@@ -12,15 +12,14 @@ import BrandLogo from './BrandLogo.vue'
       >
         <BrandLogo />
       </RouterLink>
-      <nav aria-label="Public navigation" class="flex items-center gap-5 text-xs text-slate-500">
-        <RouterLink class="hover:text-slate-950 dark:hover:text-white" to="/privacy">
-          Privacy
-        </RouterLink>
-        <RouterLink class="hover:text-slate-950 dark:hover:text-white" to="/terms">
-          Terms
-        </RouterLink>
+      <nav
+        aria-label="Public navigation"
+        class="-mr-1.5 flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400 sm:-mr-2 sm:gap-2 sm:text-sm"
+      >
+        <RouterLink class="public-nav-link" to="/privacy"> Privacy </RouterLink>
+        <RouterLink class="public-nav-link" to="/terms"> Terms </RouterLink>
         <a
-          class="hover:text-slate-950 dark:hover:text-white"
+          class="public-nav-link"
           href="https://github.com/danarrigo/tidewell"
           rel="noreferrer"
           target="_blank"
@@ -31,3 +30,10 @@ import BrandLogo from './BrandLogo.vue'
     </div>
   </header>
 </template>
+
+<style scoped>
+@reference '../style.css';
+.public-nav-link {
+  @apply inline-flex min-h-10 items-center rounded-md px-1.5 transition sm:px-2 hover:text-slate-950 dark:hover:text-white;
+}
+</style>

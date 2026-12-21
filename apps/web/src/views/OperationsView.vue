@@ -112,7 +112,7 @@ onBeforeUnmount(() => {
         :disabled="loading"
         @click="refresh"
       >
-        <RotateCw :size="16" :class="{ 'animate-spin': loading }" />
+        <RotateCw :size="16" :class="{ 'animate-spin': loading }" aria-hidden="true" />
         {{ loading ? 'Refreshing…' : error ? 'Retry refresh' : 'Refresh snapshot' }}
       </button>
     </div>
@@ -130,6 +130,14 @@ onBeforeUnmount(() => {
       class="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
     >
       {{ error }}
+    </p>
+
+    <p
+      v-if="loading && !snapshot && !error"
+      class="mt-6 flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400"
+    >
+      <RotateCw :size="15" class="animate-spin" aria-hidden="true" />
+      Loading the first snapshot…
     </p>
 
     <OperationsUptime v-if="!denied && store.operationsAllowed" />

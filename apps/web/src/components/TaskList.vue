@@ -71,7 +71,8 @@ async function finishSelection() {
   selection.value.clear()
   selecting.value = false
   await nextTick()
-  selectionButton.value?.focus()
+  if (selectionButton.value) selectionButton.value.focus()
+  else emit('focusLost')
 }
 async function bulkDone(savedIds: string[]) {
   for (const id of savedIds) selection.value.delete(id)
@@ -219,7 +220,10 @@ function flattenTasks(tasks: Task[]): Array<{ task: Task; depth: number }> {
 
 <template>
   <div ref="listRoot">
-    <div v-if="bulkable" class="mb-3 flex flex-wrap gap-2">
+    <div
+      v-if="bulkable && (rows.length || selecting)"
+      class="mb-3 flex flex-wrap justify-end gap-2"
+    >
       <button
         v-if="!selecting"
         ref="selectionButton"
@@ -260,7 +264,10 @@ function flattenTasks(tasks: Task[]): Array<{ task: Task; depth: number }> {
       @dragover.prevent
       @drop.prevent="dropOn(row.task)"
     >
-      <label v-if="bulkable && selecting" class="mt-2 grid size-11 shrink-0 place-items-center">
+      <label
+        v-if="bulkable && selecting"
+        class="mt-1 grid size-10 shrink-0 cursor-pointer place-items-center rounded-md hover:bg-slate-50 dark:hover:bg-slate-900"
+      >
         <input
           type="checkbox"
           class="size-4 accent-slate-900 dark:accent-white"
@@ -292,7 +299,7 @@ function flattenTasks(tasks: Task[]): Array<{ task: Task; depth: number }> {
     </div>
     <p
       v-if="!rows.length && emptyMessage"
-      class="py-14 text-center text-sm text-slate-500 dark:text-slate-400"
+      class="border-b border-slate-200 py-12 text-center text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400"
     >
       {{ emptyMessage }}
     </p>

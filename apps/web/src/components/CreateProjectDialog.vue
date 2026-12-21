@@ -42,25 +42,25 @@ async function submit() {
   <DialogRoot v-model:open="open">
     <DialogTrigger as-child>
       <button class="primary-button" type="button">
-        <Plus :size="16" />
+        <Plus :size="16" aria-hidden="true" />
         New project
       </button>
     </DialogTrigger>
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-50 bg-slate-950/30 data-[state=open]:animate-fade-in" />
       <DialogContent
-        class="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto border border-slate-200 bg-white p-6 shadow-xl outline-none dark:border-slate-800 dark:bg-slate-950"
+        class="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl outline-none sm:p-6 dark:border-slate-800 dark:bg-slate-950"
         @open-auto-focus.prevent="nameInput?.focus()"
       >
         <div class="flex items-start gap-4">
           <div class="min-w-0 flex-1">
             <DialogTitle class="text-lg font-semibold tracking-tight">New project</DialogTitle>
             <DialogDescription class="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Define a clear outcome.
+              Name it and describe what done looks like. Only the name is required.
             </DialogDescription>
           </div>
           <button class="icon-button" type="button" aria-label="Close" @click="open = false">
-            <X :size="18" />
+            <X :size="18" aria-hidden="true" />
           </button>
         </div>
 
@@ -92,7 +92,7 @@ async function submit() {
           </label>
           <p
             v-if="store.error"
-            class="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
+            class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200"
             role="alert"
           >
             {{ store.error }}

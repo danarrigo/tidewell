@@ -223,11 +223,11 @@ function priorityRank(priority: TaskPriority) {
         class="mt-8 flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800"
       >
         <p class="text-xs text-slate-500 dark:text-slate-400">
-          {{ visibleProjects.length }} projects
+          {{ visibleProjects.length }} {{ visibleProjects.length === 1 ? 'project' : 'projects' }}
         </p>
         <button
           v-if="archivedCount"
-          class="text-xs text-slate-400 transition hover:text-slate-950 dark:hover:text-white"
+          class="rounded-sm text-xs text-slate-500 transition hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 dark:text-slate-400 dark:hover:text-white"
           type="button"
           @click="showArchived = !showArchived"
         >
@@ -239,7 +239,7 @@ function priorityRank(priority: TaskPriority) {
         <button
           v-for="project in visibleProjects"
           :key="project.id"
-          class="group grid w-full gap-3 border-b border-slate-200 py-5 text-left transition dark:border-slate-800 sm:grid-cols-[minmax(0,1fr)_7rem_8rem_8rem] sm:items-center"
+          class="group grid w-full gap-x-6 gap-y-2 border-b border-slate-200 px-2 py-4 text-left transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-400 dark:border-slate-800 dark:hover:bg-slate-900/60 -mx-2 w-[calc(100%+1rem)] sm:grid-cols-[minmax(0,1fr)_6rem_7rem_7rem] sm:items-center"
           type="button"
           @click="store.selectProject(project.id)"
         >
@@ -251,11 +251,12 @@ function priorityRank(priority: TaskPriority) {
               {{ project.outcome || 'No outcome' }}
             </span>
           </span>
-          <span class="text-xs capitalize text-slate-500 dark:text-slate-400">
+          <span class="hidden text-xs capitalize text-slate-500 dark:text-slate-400 sm:block">
             {{ project.status }}
           </span>
           <span class="text-xs tabular-nums text-slate-500 dark:text-slate-400">
-            {{ project.completed_tasks }} / {{ project.total_tasks }} tasks
+            <span class="capitalize sm:hidden">{{ project.status }} · </span>
+            {{ project.completed_tasks }} of {{ project.total_tasks }} tasks
           </span>
           <span class="text-xs tabular-nums text-slate-500 dark:text-slate-400 sm:text-right">
             {{ targetLabel(project.target_date) }}
@@ -265,27 +266,31 @@ function priorityRank(priority: TaskPriority) {
 
       <div v-else class="py-16">
         <h2 class="text-sm font-medium">
-          {{ showArchived ? 'No projects yet' : 'No active projects' }}
+          {{ store.projects.length ? 'No active projects' : 'No projects yet' }}
         </h2>
-        <p class="mt-2 max-w-md text-sm leading-6 text-slate-400">
-          Create a project to group tasks around an outcome.
+        <p class="mt-2 max-w-md text-sm leading-6 text-slate-500 dark:text-slate-400">
+          {{
+            store.projects.length
+              ? 'Archived projects are hidden. Show them above, or create a new project.'
+              : 'Create a project to group tasks around an outcome, like a launch or a move.'
+          }}
         </p>
       </div>
     </template>
 
     <template v-else>
       <button
-        class="inline-flex items-center gap-2 text-sm text-slate-400 transition hover:text-slate-900 dark:hover:text-white"
+        class="-ml-1 inline-flex min-h-9 items-center gap-2 rounded-md px-1 text-sm text-slate-500 transition hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 dark:text-slate-400 dark:hover:text-white"
         type="button"
         @click="store.selectProject(null)"
       >
-        <ArrowLeft :size="15" />
+        <ArrowLeft :size="15" aria-hidden="true" />
         Projects
       </button>
 
       <form
         v-if="editingProject"
-        class="mt-9 border-y border-slate-200 py-6 dark:border-slate-800"
+        class="mt-6 border-y border-slate-200 py-6 dark:border-slate-800"
         aria-label="Edit project"
         @submit.prevent="submitProjectEdit"
       >
@@ -331,7 +336,7 @@ function priorityRank(priority: TaskPriority) {
         </div>
       </form>
 
-      <div v-else class="mt-9">
+      <div v-else class="mt-6">
         <div class="flex flex-col items-start gap-6 sm:flex-row sm:justify-between">
           <div class="w-full min-w-0 flex-1">
             <h1 class="page-title !mt-0 [overflow-wrap:anywhere]">{{ selected.name }}</h1>
@@ -357,7 +362,7 @@ function priorityRank(priority: TaskPriority) {
               aria-label="Edit project"
               @click="beginProjectEdit"
             >
-              <Pencil :size="16" />
+              <Pencil :size="16" aria-hidden="true" />
             </button>
             <button
               class="icon-button"
@@ -366,12 +371,19 @@ function priorityRank(priority: TaskPriority) {
               :disabled="store.saving"
               @click="toggleArchive"
             >
-              <RotateCcw v-if="selected.status === 'archived'" :size="16" />
-              <Archive v-else :size="16" />
+              <RotateCcw v-if="selected.status === 'archived'" :size="16" aria-hidden="true" />
+              <Archive v-else :size="16" aria-hidden="true" />
             </button>
           </div>
         </div>
-        <div class="mt-6 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-900">
+        <div
+          class="mt-6 h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800"
+          role="progressbar"
+          aria-label="Project progress"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          :aria-valuenow="progress(selected)"
+        >
           <div
             class="h-full rounded-full bg-slate-700 transition-all dark:bg-slate-300"
             :style="{ width: `${progress(selected)}%` }"
@@ -385,7 +397,7 @@ function priorityRank(priority: TaskPriority) {
       <div v-if="selected.status !== 'archived'" class="mt-9"><QuickTaskForm /></div>
       <p
         v-else
-        class="mt-9 border-y border-slate-200 py-4 text-sm text-slate-400 dark:border-slate-800"
+        class="mt-9 border-y border-slate-200 py-4 text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400"
       >
         Restore this project to add new tasks.
       </p>
@@ -403,7 +415,9 @@ function priorityRank(priority: TaskPriority) {
       }"
       @open="openSavedView"
     />
-    <p v-if="viewError" role="alert" class="text-sm">{{ viewError }}</p>
+    <p v-if="viewError" role="alert" class="text-sm text-rose-700 dark:text-rose-300">
+      {{ viewError }}
+    </p>
     <section class="mt-14">
       <div
         class="flex flex-col gap-3 border-b border-slate-200 pb-4 dark:border-slate-800 sm:flex-row sm:items-end sm:justify-between"
@@ -416,11 +430,11 @@ function priorityRank(priority: TaskPriority) {
         </div>
         <button
           v-if="taskFilterActive"
-          class="inline-flex items-center gap-1 self-start text-xs text-slate-400 transition hover:text-slate-950 dark:hover:text-white"
+          class="-ml-1 inline-flex min-h-8 items-center gap-1 self-start rounded-md px-1 text-xs text-slate-500 transition hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 dark:text-slate-400 dark:hover:text-white sm:ml-0 sm:self-auto"
           type="button"
           @click="resetTaskFilters"
         >
-          <X :size="13" /> Clear filters
+          <X :size="13" aria-hidden="true" /> Clear filters
         </button>
       </div>
 
@@ -428,12 +442,16 @@ function priorityRank(priority: TaskPriority) {
         class="grid grid-cols-1 gap-2 border-b border-slate-100 py-4 dark:border-slate-900 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))] [&>*]:min-w-0"
       >
         <label class="relative">
-          <Search :size="14" class="pointer-events-none absolute left-2.5 top-2.5 text-slate-400" />
+          <Search
+            :size="14"
+            class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
+            aria-hidden="true"
+          />
           <span class="sr-only">Search tasks</span>
           <input
             ref="searchInput"
             v-model="search"
-            class="filter-control w-full pl-8"
+            class="filter-control w-full pl-9"
             type="search"
             placeholder="Search tasks"
           />

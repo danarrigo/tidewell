@@ -96,25 +96,38 @@ onMounted(load)
 </script>
 
 <template>
-  <section
-    class="border-b border-slate-200 py-8 dark:border-slate-800"
-    aria-labelledby="edunex-title"
-  >
-    <div class="flex flex-wrap items-center gap-3">
-      <h2 id="edunex-title" class="text-sm font-semibold">Edunex (ITB)</h2>
+  <section class="py-6" aria-labelledby="edunex-title" :aria-busy="loading || busy">
+    <div class="flex min-w-0 flex-wrap items-center gap-2">
+      <h3 id="edunex-title" class="text-sm font-semibold text-slate-900 dark:text-slate-100">
+        Edunex (ITB)
+      </h3>
       <span
-        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500 dark:bg-slate-900 dark:text-slate-400"
+        v-if="status"
+        class="inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium"
+        :class="
+          status.connected
+            ? 'border-emerald-200 text-emerald-700 dark:border-emerald-900 dark:text-emerald-400'
+            : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-400'
+        "
+        >{{ status.connected ? 'Connected' : 'Not connected' }}</span
+      >
+      <span
+        class="inline-flex items-center rounded-full border border-slate-200 px-2 py-0.5 text-xs font-medium text-slate-600 dark:border-slate-700 dark:text-slate-400"
         >Only visible to you</span
       >
     </div>
-    <p class="mt-3 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">
+    <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">
       Imports your Edunex assignments as tasks with their deadlines and the
-      <code>edunex</code> label. Deadline changes on Edunex are copied, and submitting an assignment
-      marks its task done. Tasks you delete here are not imported again. This browser syncs when you
-      open Tidewell, at most every few hours.
+      <code>edunex</code> label. Deadline changes are copied, and submitting an assignment marks its
+      task done. Tasks you delete here are not imported again. This browser syncs when you open
+      Tidewell, at most every few hours.
     </p>
 
-    <p v-if="loading && !status" role="status" class="mt-4 text-sm text-slate-500">
+    <p
+      v-if="loading && !status"
+      role="status"
+      class="mt-4 text-sm text-slate-500 dark:text-slate-400"
+    >
       Checking connection…
     </p>
     <template v-else-if="status">
@@ -156,8 +169,8 @@ onMounted(load)
             {{ busy ? 'Syncing…' : savedToken ? 'Replace and sync' : 'Connect and sync' }}
           </button>
         </div>
-        <details class="mt-3 text-sm leading-6 text-slate-500 dark:text-slate-400">
-          <summary class="cursor-pointer font-medium text-slate-600 dark:text-slate-300">
+        <details class="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
+          <summary class="cursor-pointer py-2 font-medium text-slate-600 dark:text-slate-300">
             How to find the token
           </summary>
           <ol class="mt-2 list-decimal space-y-1 pl-5">
@@ -186,7 +199,12 @@ onMounted(load)
         >
           {{ busy ? 'Syncing…' : 'Sync now' }}
         </button>
-        <button class="secondary-button" type="button" :disabled="busy" @click="disconnect">
+        <button
+          class="secondary-button text-rose-700 dark:text-rose-400"
+          type="button"
+          :disabled="busy"
+          @click="disconnect"
+        >
           Disconnect
         </button>
       </div>
@@ -195,6 +213,8 @@ onMounted(load)
     <p v-if="message" role="status" class="mt-4 text-sm text-slate-500 dark:text-slate-400">
       {{ message }}
     </p>
-    <p v-if="error" role="alert" class="mt-4 text-sm text-rose-600">{{ error }}</p>
+    <p v-if="error" role="alert" class="mt-4 text-sm text-rose-700 dark:text-rose-400">
+      {{ error }}
+    </p>
   </section>
 </template>

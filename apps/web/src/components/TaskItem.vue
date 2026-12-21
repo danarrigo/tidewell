@@ -124,13 +124,19 @@ const reminderLabel = computed(() => {
   return new Intl.DateTimeFormat(undefined, {
     month: 'short',
     day: 'numeric',
-    hour: 'numeric',
+    hour: '2-digit',
     minute: '2-digit',
+    hourCycle: 'h23',
   }).format(new Date(props.task.remind_at))
 })
 const overdue = computed(() =>
   Boolean(props.task.due_at && !completed.value && new Date(props.task.due_at) < new Date()),
 )
+// Low and medium are the quiet default; only raised priorities earn visible space in the row.
+const priorityProminent = computed(
+  () => props.task.priority === 'high' || props.task.priority === 'urgent',
+)
+const reorderable = computed(() => props.canMoveUp || props.canMoveDown)
 const deadlineSuggestion = computed(() =>
   editing.value && (!dueDate.value || autoDueDate.value)
     ? detectDeadlineSuggestion(title.value)
@@ -279,12 +285,13 @@ function submitSubtask() {
     class="group flex min-h-14 w-full min-w-0 flex-wrap items-start gap-x-2 gap-y-1 border-b border-slate-200 py-3 dark:border-slate-800 @lg/task:flex-nowrap @lg/task:items-center"
   >
     <GripVertical
+      v-if="reorderable"
       :size="14"
-      class="hidden shrink-0 text-slate-300 group-hover:text-slate-500 @lg/task:block"
+      class="hidden shrink-0 text-slate-300 group-hover:text-slate-500 dark:text-slate-700 dark:group-hover:text-slate-400 @lg/task:block"
       aria-hidden="true"
     />
     <button
-      class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-slate-500 transition hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:opacity-50 dark:text-slate-400 dark:hover:text-white @lg/task:mt-0"
+      class="relative mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-slate-500 transition after:absolute after:-inset-2 after:content-[''] hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:opacity-50 dark:text-slate-400 dark:hover:text-white @lg/task:mt-0"
       type="button"
       :disabled="busy"
       :aria-label="completed ? `Mark ${task.title} incomplete` : `Complete ${task.title}`"
@@ -316,8 +323,13 @@ function submitSubtask() {
       <div
         class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400"
       >
-        <span class="priority-dot" :class="`priority-${task.priority}`" />
-        <span class="capitalize">{{ task.priority }}</span>
+        <span v-if="priorityProminent" class="inline-flex items-center gap-1.5">
+          <span class="priority-dot" :class="`priority-${task.priority}`" aria-hidden="true" />
+          <span class="font-medium capitalize text-slate-600 dark:text-slate-300">{{
+            task.priority
+          }}</span>
+        </span>
+        <span v-else class="sr-only">{{ task.priority }} priority</span>
         <span
           v-if="task.status === 'blocked'"
           class="font-medium text-amber-700 dark:text-amber-400"
@@ -333,23 +345,27 @@ function submitSubtask() {
         <span
           v-if="dueLabel"
           class="inline-flex items-center gap-1"
-          :class="{ 'font-medium text-rose-600 dark:text-rose-400': overdue }"
+          :class="{ 'font-medium text-rose-700 dark:text-rose-400': overdue }"
+          :title="overdue ? 'Overdue' : 'Deadline'"
         >
-          <CalendarClock :size="12" />
-          {{ dueLabel }}
+          <CalendarClock :size="12" aria-hidden="true" />
+          <span class="sr-only">{{ overdue ? 'Overdue, was due' : 'Due' }}</span>
+          <span>{{ dueLabel }}</span>
         </span>
         <span v-if="task.recurrence !== 'none'" class="inline-flex items-center gap-1 capitalize">
-          <Repeat2 :size="12" />
+          <Repeat2 :size="12" aria-hidden="true" />
           {{ task.recurrence }}
         </span>
         <span v-if="reminderLabel" class="inline-flex items-center gap-1">
-          <Bell :size="12" />
-          {{ reminderLabel }}
+          <Bell :size="12" aria-hidden="true" />
+          <span class="sr-only">Reminder</span>
+          <span>{{ reminderLabel }}</span>
         </span>
         <span
           v-for="label in task.labels"
           :key="label"
-          class="rounded-full bg-slate-100 px-2 py-0.5 text-slate-500 dark:bg-slate-900 dark:text-slate-400"
+          class="max-w-48 truncate rounded-full bg-slate-100 px-2 py-0.5 text-slate-600 dark:bg-slate-900 dark:text-slate-300"
+          :title="label"
         >
           {{ label }}
         </span>
@@ -363,14 +379,21 @@ function submitSubtask() {
       >
         <input
           v-model="subtaskTitle"
-          class="h-8 min-w-0 flex-1 border-b border-slate-200 bg-transparent text-xs outline-none focus:border-slate-400 dark:border-slate-800"
+          class="h-9 min-w-0 flex-1 border-b border-slate-200 bg-transparent text-sm outline-none placeholder:text-slate-400 focus:border-slate-500 dark:border-slate-700 dark:placeholder:text-slate-500 dark:focus:border-slate-400"
           maxlength="240"
           placeholder="Subtask title"
+          :aria-label="`Subtask for ${task.title}`"
           autofocus
         />
-        <button class="secondary-button !min-h-8 !px-2.5 !text-xs" type="submit">Add</button>
         <button
-          class="icon-button !size-8"
+          class="secondary-button !min-h-9 !px-3"
+          type="submit"
+          :disabled="busy || !subtaskTitle.trim()"
+        >
+          Add
+        </button>
+        <button
+          class="icon-button !size-9"
           type="button"
           aria-label="Cancel adding subtask"
           @click="addingSubtask = false"
@@ -384,7 +407,7 @@ function submitSubtask() {
       class="ml-8 flex w-[calc(100%-2rem)] shrink-0 items-center justify-end gap-1 @lg/task:ml-0 @lg/task:w-auto"
     >
       <select
-        class="hidden max-w-28 border-0 bg-transparent px-1 py-1 text-xs text-slate-500 outline-none transition focus:opacity-100 focus-visible:ring-2 focus-visible:ring-slate-400 2xl:@3xl/task:block 2xl:@3xl/task:opacity-0 2xl:@3xl/task:group-hover:opacity-100"
+        class="hidden h-8 max-w-28 rounded-md border-0 bg-transparent px-1 text-xs text-slate-500 outline-none transition focus:opacity-100 focus-visible:ring-2 focus-visible:ring-slate-400 dark:text-slate-400 2xl:@3xl/task:block 2xl:@3xl/task:opacity-0 2xl:@3xl/task:group-focus-within:opacity-100 2xl:@3xl/task:group-hover:opacity-100"
         title="Change task status"
         :value="task.status"
         :disabled="busy"
@@ -398,7 +421,7 @@ function submitSubtask() {
       </select>
 
       <div
-        class="hidden items-center 2xl:@3xl/task:flex 2xl:@3xl/task:invisible 2xl:@3xl/task:group-hover:visible 2xl:@3xl/task:focus-within:visible"
+        class="hidden items-center transition 2xl:@3xl/task:flex 2xl:@3xl/task:opacity-0 2xl:@3xl/task:group-focus-within:opacity-100 2xl:@3xl/task:group-hover:opacity-100"
       >
         <button
           class="icon-button !size-7"
@@ -435,7 +458,7 @@ function submitSubtask() {
         :title="focusDisabled ? 'Today already has three focus tasks' : undefined"
         @click="emit('focus', task)"
       >
-        <Star :size="15" :fill="focused ? 'currentColor' : 'none'" />
+        <Star :size="15" :fill="focused ? 'currentColor' : 'none'" aria-hidden="true" />
       </button>
       <button
         class="icon-button"
@@ -457,7 +480,7 @@ function submitSubtask() {
         <Pencil :size="14" />
       </button>
       <button
-        class="icon-button hidden text-slate-400 hover:!text-rose-600 2xl:@3xl/task:inline-grid 2xl:@3xl/task:invisible 2xl:@3xl/task:group-hover:visible 2xl:@3xl/task:focus-visible:visible"
+        class="icon-button hidden hover:!text-rose-700 dark:hover:!text-rose-400 2xl:@3xl/task:inline-grid 2xl:@3xl/task:opacity-0 2xl:@3xl/task:group-focus-within:opacity-100 2xl:@3xl/task:group-hover:opacity-100"
         type="button"
         :disabled="busy"
         :aria-label="`Delete ${task.title}`"
@@ -607,7 +630,11 @@ function submitSubtask() {
     <div class="mt-5">
       <AttachmentPanel kind="task" :parent-id="task.id" />
     </div>
-    <p v-if="recurrence !== 'none' && !dueDate" class="mt-3 text-xs text-rose-600">
+    <p
+      v-if="recurrence !== 'none' && !dueDate"
+      class="mt-3 text-xs text-rose-700 dark:text-rose-400"
+      role="status"
+    >
       Repeating tasks need a deadline.
     </p>
 
@@ -632,7 +659,7 @@ function submitSubtask() {
           <ArrowDown :size="13" />
         </button>
         <button
-          class="ml-1 text-xs text-rose-500 transition hover:text-rose-700"
+          class="ml-1 min-h-8 rounded-md px-1.5 text-xs font-medium text-rose-700 transition hover:text-rose-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 disabled:opacity-40 dark:text-rose-400 dark:hover:text-rose-300"
           type="button"
           :disabled="busy"
           @click="emit('remove', task)"
@@ -640,7 +667,7 @@ function submitSubtask() {
           Delete
         </button>
         <button
-          class="ml-3 text-xs text-slate-500 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white"
+          class="ml-1 min-h-8 rounded-md px-1.5 text-xs text-slate-600 transition hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:opacity-40 dark:text-slate-400 dark:hover:text-white"
           type="button"
           :disabled="busy"
           @click="emit('duplicate', editorTask)"

@@ -214,8 +214,10 @@ watch(
   },
 )
 
+// Apply the saved theme before the first render so dark mode does not flash light.
+applyTheme()
+
 onMounted(() => {
-  applyTheme()
   media.addEventListener('change', handleSystemTheme)
   reminderTimer = setInterval(() => (now.value = Date.now()), 30_000)
   window.addEventListener('keydown', handleGlobalKeydown)
@@ -237,7 +239,7 @@ onBeforeUnmount(() => {
 
   <div v-else class="flex min-h-dvh bg-white text-slate-950 dark:bg-slate-950 dark:text-slate-50">
     <a
-      class="fixed left-4 top-3 z-[90] -translate-y-20 bg-slate-950 px-3 py-2 text-sm font-medium text-white transition focus:translate-y-0 dark:bg-white dark:text-slate-950"
+      class="fixed left-4 top-3 z-[90] -translate-y-20 rounded-md bg-slate-950 px-3 py-2 text-sm font-medium text-white transition focus:translate-y-0 dark:bg-white dark:text-slate-950"
       href="#workspace-content"
     >
       Skip to content
@@ -259,12 +261,12 @@ onBeforeUnmount(() => {
 
     <div class="min-w-0 flex-1">
       <header
-        class="sticky top-0 z-20 flex h-14 items-center border-b border-slate-200 bg-white px-3 dark:border-slate-800 dark:bg-slate-950 sm:px-5 lg:px-8"
+        class="app-header sticky top-0 z-20 flex h-14 items-center border-b border-slate-200 bg-white px-2 dark:border-slate-800 dark:bg-slate-950 sm:px-5 lg:px-8"
       >
         <button
           v-if="sidebarVisible"
           ref="navigationToggle"
-          class="icon-button mr-3 lg:hidden"
+          class="icon-button mr-2 sm:mr-3 lg:hidden"
           type="button"
           aria-label="Open navigation"
           aria-controls="primary-navigation"
@@ -273,8 +275,9 @@ onBeforeUnmount(() => {
         >
           <Menu :size="19" />
         </button>
+        <!-- The wordmark gives up width first so the header never overflows on 320px phones. -->
         <RouterLink
-          class="w-[120px] shrink-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+          class="w-24 min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 sm:w-[120px]"
           :class="{ 'lg:hidden': sidebarVisible }"
           to="/"
         >
@@ -285,7 +288,7 @@ onBeforeUnmount(() => {
           :class="sidebarVisible ? 'hidden lg:inline' : 'ml-4 hidden xl:inline'"
           >{{ pageTitle }}</span
         >
-        <div class="ml-auto flex items-center gap-1 sm:gap-2">
+        <div class="ml-auto flex shrink-0 items-center sm:gap-2">
           <GlobalSearch ref="globalSearch" />
           <CreateTaskDialog
             ref="createTaskDialog"
@@ -302,7 +305,7 @@ onBeforeUnmount(() => {
             <SettingsIcon :size="17" />
           </button>
           <button
-            class="icon-button"
+            class="shortcuts-button icon-button hidden sm:inline-grid"
             type="button"
             aria-label="Show keyboard shortcuts"
             title="Keyboard shortcuts (?)"
@@ -341,6 +344,7 @@ onBeforeUnmount(() => {
             class="icon-button"
             type="button"
             :aria-label="dark ? 'Use light theme' : 'Use dark theme'"
+            :title="dark ? 'Use light theme' : 'Use dark theme'"
             @click="toggleTheme"
           >
             <Sun v-if="dark" :size="18" />
@@ -352,14 +356,19 @@ onBeforeUnmount(() => {
       <p
         v-if="groups.enabled && groups.pendingCredential"
         role="status"
-        class="mx-5 mt-4 text-sm sm:mx-8"
+        class="mx-5 mt-4 rounded-lg border border-slate-200 px-4 py-3 text-sm text-slate-700 dark:border-slate-800 dark:text-slate-300 sm:mx-8 lg:mx-12"
       >
         You have a group invitation to review.
-        <RouterLink to="/groups" class="underline underline-offset-4">Review invitation</RouterLink>
+        <RouterLink
+          to="/groups"
+          class="font-medium text-slate-950 underline underline-offset-4 dark:text-white"
+          >Review invitation</RouterLink
+        >
       </p>
       <div
         v-if="undoFeedbackVisible"
         class="mx-auto grid max-h-[45dvh] w-full max-w-xl gap-2 overflow-y-auto overscroll-contain p-3"
+        role="region"
         aria-label="Undo feedback"
       >
         <CalendarMoveFeedback />
@@ -368,37 +377,50 @@ onBeforeUnmount(() => {
 
       <div
         v-if="store.error"
-        class="mx-5 mt-4 flex items-start gap-3 border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200 sm:mx-8"
+        class="mx-5 mt-4 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 py-1 pl-4 pr-1 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200 sm:mx-8 lg:mx-12"
         role="alert"
       >
-        <span class="min-w-0 flex-1">{{ store.error }}</span>
-        <button type="button" aria-label="Dismiss error" @click="store.clearError">
-          <X :size="17" />
+        <span class="min-w-0 flex-1 break-words py-2 leading-6">{{ store.error }}</span>
+        <button
+          class="icon-button text-rose-700 hover:bg-rose-100 hover:text-rose-950 dark:text-rose-300 dark:hover:bg-rose-900/60 dark:hover:text-rose-100"
+          type="button"
+          aria-label="Dismiss error"
+          title="Dismiss"
+          @click="store.clearError"
+        >
+          <X :size="16" aria-hidden="true" />
         </button>
       </div>
 
       <div
         v-for="task in route.name === 'operations' ? [] : dueReminders"
         :key="reminderKey(task.id, task.remind_at!)"
-        class="mx-5 mt-4 flex items-center gap-3 border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100 sm:mx-8"
+        class="mx-5 mt-4 flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 py-1 pl-4 pr-1 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100 sm:mx-8 lg:mx-12"
         role="status"
       >
-        <Bell :size="17" class="shrink-0" />
-        <span class="min-w-0 flex-1"><strong>Reminder:</strong> {{ task.title }}</span>
+        <Bell :size="16" class="shrink-0" aria-hidden="true" />
+        <span class="min-w-0 flex-1 break-words py-2 leading-6"
+          ><strong class="font-semibold">Reminder:</strong> {{ task.title }}</span
+        >
         <button
+          class="icon-button text-amber-800 hover:bg-amber-100 hover:text-amber-950 dark:text-amber-200 dark:hover:bg-amber-900/60 dark:hover:text-amber-50"
           type="button"
           :aria-label="`Dismiss reminder for ${task.title}`"
+          title="Dismiss"
           @click="dismissReminder(task.id, task.remind_at!)"
         >
-          <X :size="17" />
+          <X :size="16" aria-hidden="true" />
         </button>
       </div>
 
       <main id="workspace-content" ref="mainContent" tabindex="-1" class="outline-none">
         <div v-if="store.loading" class="grid min-h-[calc(100dvh-3.5rem)] place-items-center">
-          <div class="flex items-center gap-3 text-sm text-slate-500">
-            <RotateCw :size="18" class="animate-spin" />
-            Loading…
+          <div
+            class="flex items-center gap-3 text-sm text-slate-500 dark:text-slate-400"
+            aria-live="polite"
+          >
+            <RotateCw :size="16" class="animate-spin" aria-hidden="true" />
+            Loading your workspace…
           </div>
         </div>
         <RouterView v-else :key="store.user?.id" />
@@ -407,10 +429,11 @@ onBeforeUnmount(() => {
 
     <div
       v-if="awaitingGo"
-      class="fixed bottom-5 left-1/2 z-[70] -translate-x-1/2 border border-slate-300 bg-white px-3 py-2 text-xs font-medium shadow-lg dark:border-slate-700 dark:bg-slate-900"
+      class="fixed bottom-5 left-1/2 z-[70] -translate-x-1/2 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-lg dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
       role="status"
     >
-      <kbd>G</kbd> then <kbd>T</kbd>, <kbd>P</kbd>, <kbd>C</kbd>, <kbd>N</kbd>, or <kbd>S</kbd>
+      <kbd>G</kbd> then <kbd>I</kbd>, <kbd>T</kbd>, <kbd>P</kbd>, <kbd>C</kbd>, <kbd>N</kbd>, or
+      <kbd>S</kbd>
     </div>
   </div>
 </template>
